@@ -566,7 +566,7 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
   String _money(dynamic value) {
     final amount = value is num ? value.toDouble() : double.tryParse('${value}') ?? 0;
     final candidate = currency.trim().toUpperCase();
-    final code = RegExp(r'^[A-Z]{3}
+    final code = RegExp(r'^[A-Z]{3}$').hasMatch(candidate) ? candidate : 'KES';
     return NumberFormat.currency(
       name: code,
       symbol: code == 'KES' ? 'KSh ' : '${code} ',
