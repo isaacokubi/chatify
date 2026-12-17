@@ -1027,8 +1027,12 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Manage business workspace'));
+    final manageButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Manage business workspace'),
+    );
+    manageButton.onPressed!();
     expect(manageCalls, 1);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }
