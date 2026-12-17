@@ -17102,7 +17102,7 @@ class _StorefrontPageState extends State<StorefrontPage> {
                   storefront['website']?.toString() ?? '');
               final message = StringBuffer(
                   'Visit $name on Chatify: ${_publicStorefrontUrl(widget.slug)}');
-              if (website != null) message.write('\\nOur website: $website');
+              if (website != null) message.write('\nOur website: $website');
               Share.share(message.toString(), subject: 'Visit $name');
             },
             icon: const Icon(Icons.share_outlined),
@@ -18057,7 +18057,7 @@ class _BusinessHubState extends State<BusinessHub> {
         : 'Our store';
     final website = _externalWebsiteUri(organization?['website']?.toString() ?? '');
     final message = StringBuffer('Visit $name on Chatify: ${_publicStorefrontUrl(slug)}');
-    if (website != null) message.write('\\nOur website: $website');
+    if (website != null) message.write('\nOur website: $website');
     await Share.share(message.toString(), subject: 'Visit $name');
   }
 
