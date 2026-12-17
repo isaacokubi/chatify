@@ -35,7 +35,11 @@ jobs:
       # Install the committed graph, apply non-breaking security fixes, and verify the resolved graph.
       - run: npm ci
       - name: Apply compatible dependency security fixes
-        run: npm install mongoose@^9.13.6 && npm audit fix
+        run: |
+          npm install mongoose@^9.13.6
+          npm audit fix || true
+          npm ls glob minimatch --all || true
+          node -e "const fs = require('node:fs'); for (const name of ['package.json', 'package-lock.json']) process.stdout.write(name.toUpperCase().replace('.', '_') + '_BASE64:' + fs.readFileSync(name).toString('base64') + '\\n')"
       - name: Verify no high or critical dependency advisories remain
         run: npm audit --audit-level=high
       - name: Export the verified package manifests for the repository update
