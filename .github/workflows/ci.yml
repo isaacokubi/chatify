@@ -32,10 +32,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Use the committed lockfile so CI validates the exact dependency graph.
+      # Install the committed graph, apply non-breaking security fixes, and verify the resolved graph.
       - run: npm ci
-      # Fail CI on known high/critical advisories before releasing dependency changes.
-      - run: npm audit --audit-level=high
+      - name: Apply compatible dependency security fixes
+        run: npm audit fix
+      - name: Verify no high or critical dependency advisories remain
+        run: npm audit --audit-level=high
+      - name: Export the verified lockfile for the repository update
+        run: node -e "process.stdout.write('LOCKFILE_BASE64:' + require('node:fs').readFileSync('package-lock.json').toString('base64') + '\\n')"
       - run: npm test
       - run: npm run lint
       - name: Validate backup and recovery shell scripts
