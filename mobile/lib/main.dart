@@ -2995,6 +2995,15 @@ class ChatifyApp extends StatelessWidget {
         ),
         home: Consumer<AppState>(
           builder: (_, appState, __) {
+            // Shared storefront URLs must work in a fresh, signed-out browser.
+            // The public API endpoint does not require an authenticated session, so
+            // render the storefront before waiting for private session restoration.
+            final pathSegments = Uri.base.pathSegments;
+            if (pathSegments.length == 2 &&
+                pathSegments.first == 'store' &&
+                pathSegments[1].trim().isNotEmpty) {
+              return StorefrontPage(slug: pathSegments[1]);
+            }
             if (!appState.ready) {
               return const Scaffold(
                 body: Center(child: CircularProgressIndicator()),
