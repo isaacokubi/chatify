@@ -685,7 +685,6 @@ void main() {
     expect(paymentStatusCalls, 1);
     expect(setupPaid, isTrue);
   });
-}
 
   testWidgets(
       'structured owner briefing shows readable priorities, totals and next actions',
@@ -1032,4 +1031,4 @@ void main() {
     expect(manageCalls, 1);
     expect(tester.takeException(), isNull);
   });
-
+}
