@@ -16,11 +16,12 @@ val hasReleaseSigning = listOf(
     releaseKeyPassword,
 ).all { !it.isNullOrBlank() }
 val buildingRelease = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
-if (buildingRelease && !hasReleaseSigning) {
+val allowDebugReleaseSigning = System.getenv("CHATIFY_ALLOW_DEBUG_RELEASE_SIGNING") == "true"
+
+if (buildingRelease && !hasReleaseSigning && !allowDebugReleaseSigning) {
     throw GradleException(
-        "Release builds require CHATIFY_ANDROID_KEYSTORE_PATH, " +
-            "CHATIFY_ANDROID_KEYSTORE_PASSWORD, CHATIFY_ANDROID_KEY_ALIAS, and " +
-            "CHATIFY_ANDROID_KEY_PASSWORD. Configure them in the build environment."
+        "Release builds require production signing credentials, or explicitly set " +
+            "CHATIFY_ALLOW_DEBUG_RELEASE_SIGNING=true for internal QA builds."
     )
 }
 
@@ -61,6 +62,9 @@ android {
                     keyAlias = releaseKeyAlias
                     keyPassword = releaseKeyPassword
                 }
+            } else if (allowDebugReleaseSigning) {
+                // Internal QA only. The Android debug key is public and not suitable for production.
+                signingConfig = signingConfigs.getByName("debug")
             }
         }
     }

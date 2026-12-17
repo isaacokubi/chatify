@@ -440,8 +440,8 @@ void main() {
   });
 
   test('logout clears the account and stored token locally', () async {
-    final client = MockClient((_) async =>
-        fail('logout without a registered push token must not require the API'));
+    final client = MockClient((_) async => fail(
+        'logout without a registered push token must not require the API'));
     final api = Api(client: client);
     await api.saveToken('account-session-token');
     final app = AppState(api: api, autoInit: false)..user = {'id': 'user-1'};

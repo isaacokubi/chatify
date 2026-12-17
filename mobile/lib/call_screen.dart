@@ -62,21 +62,35 @@ class _ChatifyCallScreenState extends State<ChatifyCallScreen> {
     try {
       await _localRenderer.initialize();
       await _remoteRenderer.initialize();
-      final audio = <String, dynamic>{'echoCancellation': true, 'noiseSuppression': true};
+      final audio = <String, dynamic>{
+        'echoCancellation': true,
+        'noiseSuppression': true
+      };
       final mediaConstraints = <String, dynamic>{
         'audio': audio,
         'video': widget.callType == 'video'
-            ? <String, dynamic>{'facingMode': 'user', 'width': 640, 'height': 480, 'frameRate': 20}
+            ? <String, dynamic>{
+                'facingMode': 'user',
+                'width': 640,
+                'height': 480,
+                'frameRate': 20
+              }
             : false,
       };
-      _localStream = await navigator.mediaDevices.getUserMedia(mediaConstraints);
+      _localStream =
+          await navigator.mediaDevices.getUserMedia(mediaConstraints);
       _localRenderer.srcObject = _localStream;
       Map<String, dynamic> iceConfig = {};
-      try { iceConfig = await widget.loadIceServers(); } catch (_) {}
+      try {
+        iceConfig = await widget.loadIceServers();
+      } catch (_) {}
       final configuredServers = iceConfig['iceServers'];
-      final iceServers = configuredServers is List && configuredServers.isNotEmpty
-          ? configuredServers
-          : <Map<String, dynamic>>[{'urls': 'stun:stun.l.google.com:19302'}];
+      final iceServers =
+          configuredServers is List && configuredServers.isNotEmpty
+              ? configuredServers
+              : <Map<String, dynamic>>[
+                  {'urls': 'stun:stun.l.google.com:19302'}
+                ];
       _peer = await createPeerConnection({
         'sdpSemantics': 'unified-plan',
         'iceServers': iceServers,
@@ -103,13 +117,19 @@ class _ChatifyCallScreenState extends State<ChatifyCallScreen> {
       _peer!.onConnectionState = (state) {
         if (!mounted) return;
         if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
-          setState(() { _connected = true; _status = 'Connected'; });
+          setState(() {
+            _connected = true;
+            _status = 'Connected';
+          });
           _durationTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
             if (mounted) setState(() => _seconds++);
           });
-        } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
-          setState(() => _status = 'Connection failed. Check network or TURN configuration.');
-        } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+        } else if (state ==
+            RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
+          setState(() => _status =
+              'Connection failed. Check network or TURN configuration.');
+        } else if (state ==
+            RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
           setState(() => _status = 'Connection interrupted…');
         }
       };
@@ -117,19 +137,25 @@ class _ChatifyCallScreenState extends State<ChatifyCallScreen> {
       if (!mounted) return;
       setState(() => _status = widget.isCaller ? 'Calling…' : 'Connecting…');
       // The callee acknowledges only after media permissions and local setup succeed.
-      if (!widget.isCaller) widget.socket.emit('call:accept', {'callId': widget.callId});
+      if (!widget.isCaller)
+        widget.socket.emit('call:accept', {'callId': widget.callId});
       if (widget.isCaller && _acceptedPending) {
         _acceptedPending = false;
         await _createOffer();
       }
     } catch (error) {
-      if (mounted) setState(() => _status = 'Could not access camera or microphone. Check app permissions.');
+      if (mounted)
+        setState(() => _status =
+            'Could not access camera or microphone. Check app permissions.');
       debugPrint('Chatify call initialization failed: $error');
     }
   }
 
   Future<void> _onAccepted(dynamic data) async {
-    if (_ended || !widget.isCaller || data is! Map || data['callId'] != widget.callId) return;
+    if (_ended ||
+        !widget.isCaller ||
+        data is! Map ||
+        data['callId'] != widget.callId) return;
     if (!_peerReady || _peer == null) {
       _acceptedPending = true;
       return;
@@ -155,13 +181,17 @@ class _ChatifyCallScreenState extends State<ChatifyCallScreen> {
   }
 
   Future<void> _onSignal(dynamic data) async {
-    if (_ended || data is! Map || data['callId'] != widget.callId || data['signal'] is! Map) return;
+    if (_ended ||
+        data is! Map ||
+        data['callId'] != widget.callId ||
+        data['signal'] is! Map) return;
     try {
       final signal = Map<String, dynamic>.from(data['signal'] as Map);
       switch (data['signalType']) {
         case 'offer':
           if (widget.isCaller) return;
-          await _peer!.setRemoteDescription(RTCSessionDescription(signal['sdp']?.toString(), signal['type']?.toString()));
+          await _peer!.setRemoteDescription(RTCSessionDescription(
+              signal['sdp']?.toString(), signal['type']?.toString()));
           final answer = await _peer!.createAnswer();
           await _peer!.setLocalDescription(answer);
           widget.socket.emit('call:signal', {
@@ -173,12 +203,16 @@ class _ChatifyCallScreenState extends State<ChatifyCallScreen> {
           break;
         case 'answer':
           if (!widget.isCaller) return;
-          await _peer!.setRemoteDescription(RTCSessionDescription(signal['sdp']?.toString(), signal['type']?.toString()));
+          await _peer!.setRemoteDescription(RTCSessionDescription(
+              signal['sdp']?.toString(), signal['type']?.toString()));
           break;
         case 'ice':
           final candidate = signal['candidate']?.toString();
           if (candidate != null && candidate.isNotEmpty) {
-            await _peer!.addCandidate(RTCIceCandidate(candidate, signal['sdpMid']?.toString(), (signal['sdpMLineIndex'] as num?)?.toInt()));
+            await _peer!.addCandidate(RTCIceCandidate(
+                candidate,
+                signal['sdpMid']?.toString(),
+                (signal['sdpMLineIndex'] as num?)?.toInt()));
           }
           break;
       }
@@ -191,12 +225,14 @@ class _ChatifyCallScreenState extends State<ChatifyCallScreen> {
   void _onRejected(dynamic data) {
     if (data is Map && data['callId'] == widget.callId) {
       if (mounted) setState(() => _status = 'Call declined');
-      Future<void>.delayed(const Duration(milliseconds: 900), () => _finish(notifyPeer: false));
+      Future<void>.delayed(
+          const Duration(milliseconds: 900), () => _finish(notifyPeer: false));
     }
   }
 
   void _onRemoteEnded(dynamic data) {
-    if (data is Map && data['callId'] == widget.callId) _finish(notifyPeer: false);
+    if (data is Map && data['callId'] == widget.callId)
+      _finish(notifyPeer: false);
   }
 
   String get _duration {
@@ -208,18 +244,30 @@ class _ChatifyCallScreenState extends State<ChatifyCallScreen> {
   Future<void> _finish({required bool notifyPeer}) async {
     if (_ended) return;
     _ended = true;
-    if (notifyPeer) widget.socket.emit(widget.isCaller ? 'call:cancel' : 'call:end', {'callId': widget.callId});
+    if (notifyPeer)
+      widget.socket.emit(widget.isCaller ? 'call:cancel' : 'call:end',
+          {'callId': widget.callId});
     widget.socket.off('call:accept', _onAccepted);
     widget.socket.off('call:signal', _onSignal);
     widget.socket.off('call:reject', _onRejected);
     widget.socket.off('call:end', _onRemoteEnded);
     widget.socket.off('call:cancel', _onRemoteEnded);
     _durationTimer?.cancel();
-    try { await _peer?.close(); } catch (_) {}
-    try { await _localStream?.dispose(); } catch (_) {}
-    try { await _remoteStream?.dispose(); } catch (_) {}
-    try { await _localRenderer.dispose(); } catch (_) {}
-    try { await _remoteRenderer.dispose(); } catch (_) {}
+    try {
+      await _peer?.close();
+    } catch (_) {}
+    try {
+      await _localStream?.dispose();
+    } catch (_) {}
+    try {
+      await _remoteStream?.dispose();
+    } catch (_) {}
+    try {
+      await _localRenderer.dispose();
+    } catch (_) {}
+    try {
+      await _remoteRenderer.dispose();
+    } catch (_) {}
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -256,38 +304,80 @@ class _ChatifyCallScreenState extends State<ChatifyCallScreen> {
           children: [
             Positioned.fill(
               child: _remoteStream != null && isVideo
-                  ? RTCVideoView(_remoteRenderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
-                  : Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52)),
+                  ? RTCVideoView(_remoteRenderer,
+                      objectFit:
+                          RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
+                  : Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const CircleAvatar(
+                          radius: 48, child: Icon(Icons.person, size: 52)),
                       const SizedBox(height: 16),
-                      Text(widget.peerName, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
+                      Text(widget.peerName,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w600)),
                       const SizedBox(height: 8),
-                      Text(_connected ? _duration : _status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+                      Text(_connected ? _duration : _status,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70)),
                     ])),
             ),
             if (isVideo && _localStream != null)
-              Positioned(right: 16, top: 16, width: 112, height: 160,
-                child: ClipRRect(borderRadius: BorderRadius.circular(14), child: RTCVideoView(_localRenderer, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover))),
+              Positioned(
+                  right: 16,
+                  top: 16,
+                  width: 112,
+                  height: 160,
+                  child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: RTCVideoView(_localRenderer,
+                          mirror: true,
+                          objectFit: RTCVideoViewObjectFit
+                              .RTCVideoViewObjectFitCover))),
             if (isVideo && _remoteStream != null)
-              Positioned(left: 16, top: 16, child: Text(_connected ? _duration : _status, style: const TextStyle(color: Colors.white, shadows: [Shadow(blurRadius: 5, color: Colors.black)]))),
-            Positioned(left: 0, right: 0, bottom: 28,
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Positioned(
+                  left: 16,
+                  top: 16,
+                  child: Text(_connected ? _duration : _status,
+                      style: const TextStyle(color: Colors.white, shadows: [
+                        Shadow(blurRadius: 5, color: Colors.black)
+                      ]))),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 28,
+              child:
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 _control(Icons.mic_off, _muted ? 'Unmute' : 'Mute', () {
                   setState(() => _muted = !_muted);
-                  for (final track in _localStream?.getAudioTracks() ?? <MediaStreamTrack>[]) { track.enabled = !_muted; }
+                  for (final track in _localStream?.getAudioTracks() ??
+                      <MediaStreamTrack>[]) {
+                    track.enabled = !_muted;
+                  }
                 }, active: _muted),
                 if (isVideo) const SizedBox(width: 18),
-                if (isVideo) _control(Icons.videocam_off, _cameraOff ? 'Camera on' : 'Camera off', () {
-                  setState(() => _cameraOff = !_cameraOff);
-                  for (final track in _localStream?.getVideoTracks() ?? <MediaStreamTrack>[]) { track.enabled = !_cameraOff; }
-                }, active: _cameraOff),
+                if (isVideo)
+                  _control(Icons.videocam_off,
+                      _cameraOff ? 'Camera on' : 'Camera off', () {
+                    setState(() => _cameraOff = !_cameraOff);
+                    for (final track in _localStream?.getVideoTracks() ??
+                        <MediaStreamTrack>[]) {
+                      track.enabled = !_cameraOff;
+                    }
+                  }, active: _cameraOff),
                 if (isVideo) const SizedBox(width: 18),
-                if (isVideo) _control(Icons.cameraswitch, 'Switch camera', () async {
-                  final tracks = _localStream?.getVideoTracks() ?? <MediaStreamTrack>[];
-                  if (tracks.isNotEmpty) await Helper.switchCamera(tracks.first);
-                }),
+                if (isVideo)
+                  _control(Icons.cameraswitch, 'Switch camera', () async {
+                    final tracks =
+                        _localStream?.getVideoTracks() ?? <MediaStreamTrack>[];
+                    if (tracks.isNotEmpty)
+                      await Helper.switchCamera(tracks.first);
+                  }),
                 const SizedBox(width: 18),
-                _control(Icons.call_end, 'End call', () => _finish(notifyPeer: true), active: true, danger: true),
+                _control(
+                    Icons.call_end, 'End call', () => _finish(notifyPeer: true),
+                    active: true, danger: true),
               ]),
             ),
           ],
@@ -296,12 +386,17 @@ class _ChatifyCallScreenState extends State<ChatifyCallScreen> {
     );
   }
 
-  Widget _control(IconData icon, String label, VoidCallback onTap, {bool active = false, bool danger = false}) {
+  Widget _control(IconData icon, String label, VoidCallback onTap,
+      {bool active = false, bool danger = false}) {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       IconButton.filled(
         onPressed: onTap,
         style: IconButton.styleFrom(
-          backgroundColor: danger ? Colors.red : active ? Colors.white24 : Colors.white12,
+          backgroundColor: danger
+              ? Colors.red
+              : active
+                  ? Colors.white24
+                  : Colors.white12,
           foregroundColor: Colors.white,
           fixedSize: const Size(54, 54),
         ),

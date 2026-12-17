@@ -1326,9 +1326,11 @@ Uint8List _buildSchoolFeeReceiptPdf(Map<String, dynamic> payment) {
   return Uint8List.fromList(utf8.encode(output.toString()));
 }
 
-String friendlyErrorMessage(Object error, {String fallback = 'Something went wrong. Please try again.'}) {
+String friendlyErrorMessage(Object error,
+    {String fallback = 'Something went wrong. Please try again.'}) {
   final raw = error is ApiException ? error.message : error.toString();
-  final message = raw.replaceFirst(RegExp(r'^(Exception|StateError):\s*'), '').trim();
+  final message =
+      raw.replaceFirst(RegExp(r'^(Exception|StateError):\s*'), '').trim();
   final lower = message.toLowerCase();
   final offline = error is TimeoutException ||
       lower.contains('socketexception') ||
@@ -1354,11 +1356,14 @@ String friendlyErrorMessage(Object error, {String fallback = 'Something went wro
       lower.contains('timeout');
   if (offline) return 'Connect to the internet or switch on Wi-Fi to continue.';
   if (error is ApiException) {
-    if (error.statusCode == 408) return 'Connect to the internet or switch on Wi-Fi to continue.';
-    if (error.statusCode == 401) return 'Your session has expired. Please sign in again.';
+    if (error.statusCode == 408)
+      return 'Connect to the internet or switch on Wi-Fi to continue.';
+    if (error.statusCode == 401)
+      return 'Your session has expired. Please sign in again.';
     if (error.statusCode == 403) return 'You don’t have permission to do that.';
     if (error.statusCode == 404) return 'This information is not available.';
-    if (error.statusCode >= 500) return 'Service is temporarily unavailable. Please try again shortly.';
+    if (error.statusCode >= 500)
+      return 'Service is temporarily unavailable. Please try again shortly.';
   }
   if (lower.contains('format exception') ||
       lower.contains('json') ||
@@ -1893,8 +1898,7 @@ class Api {
             'The service returned an unexpected response. Please try again shortly.',
           );
         }
-        throw ApiException(
-            r.statusCode,
+        throw ApiException(r.statusCode,
             'The service returned an unexpected response. Please try again shortly.');
       }
     } else {
@@ -2286,7 +2290,8 @@ class AppState extends ChangeNotifier {
       await api.restore().timeout(const Duration(seconds: 5));
     } catch (error) {
       // A storage plugin failure must not leave the app stuck on its splash.
-      restoreError = 'Could not restore the saved session: ${friendlyErrorMessage(error)}';
+      restoreError =
+          'Could not restore the saved session: ${friendlyErrorMessage(error)}';
     }
     try {
       final preferences = await SharedPreferences.getInstance()
@@ -2295,7 +2300,8 @@ class AppState extends ChangeNotifier {
           ? ThemeMode.light
           : ThemeMode.dark;
     } catch (error) {
-      restoreError ??= 'Could not load local preferences: ${friendlyErrorMessage(error)}';
+      restoreError ??=
+          'Could not load local preferences: ${friendlyErrorMessage(error)}';
     }
     if (api.token != null) {
       try {
@@ -2384,7 +2390,8 @@ class AppState extends ChangeNotifier {
   /// material are unavailable. Historical ciphertext remains tied to the old key.
   Future<String> resetEncryptionForThisDevice() async {
     final accountId = user?['id']?.toString() ?? '';
-    if (accountId.isEmpty) throw StateError('Sign in before resetting encryption.');
+    if (accountId.isEmpty)
+      throw StateError('Sign in before resetting encryption.');
     final publicKey = await ChatifyE2EE.instance.replaceWithFreshKey(
       accountId,
       registerPublicKey: (key) async {
@@ -2582,7 +2589,8 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (e) {
-      return friendlyErrorMessage(e, fallback: 'Sign in failed. Check your details and try again.');
+      return friendlyErrorMessage(e,
+          fallback: 'Sign in failed. Check your details and try again.');
     }
   }
 
@@ -2616,7 +2624,8 @@ class AppState extends ChangeNotifier {
     }
     if (api.token != null) {
       try {
-        await api.call('POST', '/api/auth/logout', {}).timeout(const Duration(seconds: 2));
+        await api.call(
+            'POST', '/api/auth/logout', {}).timeout(const Duration(seconds: 2));
       } catch (_) {
         // Local sign-out must still complete when the API is unavailable.
       }
@@ -3610,8 +3619,8 @@ class _AuthState extends State<Auth> {
                           }
                         } catch (e) {
                           if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(friendlyErrorMessage(e))));
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(friendlyErrorMessage(e))));
                           }
                         }
                       },
@@ -3656,7 +3665,9 @@ class _AuthState extends State<Auth> {
                           } catch (error) {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(friendlyErrorMessage(error))));
+                                  SnackBar(
+                                      content:
+                                          Text(friendlyErrorMessage(error))));
                             }
                           }
                         },
@@ -4015,8 +4026,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
         });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not load users. Please try again.'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(friendlyErrorMessage(e,
+              fallback: 'Could not load users. Please try again.'))));
     } finally {
       if (mounted) setState(() => usersLoading = false);
     }
@@ -4035,8 +4047,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
         });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not load payments. Please try again.'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(friendlyErrorMessage(e,
+              fallback: 'Could not load payments. Please try again.'))));
     } finally {
       if (mounted) setState(() => paymentsLoading = false);
     }
@@ -4116,7 +4129,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
       } catch (error) {
         if (mounted)
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text('Payment review was not applied: ${friendlyErrorMessage(error)}')));
+              content: Text(
+                  'Payment review was not applied: ${friendlyErrorMessage(error)}')));
       }
     }
     receipt.dispose();
@@ -4206,8 +4220,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
             content: Text('$label ${approved ? 'approved' : 'rejected'}.')));
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not review $label: ${friendlyErrorMessage(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text('Could not review $label: ${friendlyErrorMessage(e)}')));
     }
   }
 
@@ -4359,7 +4374,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
         setState(() => workspaceBillingRows =
             List<dynamic>.from(result['workspaces'] ?? []));
     } catch (e) {
-      if (mounted) setState(() => workspaceBillingRowsError = friendlyErrorMessage(e));
+      if (mounted)
+        setState(() => workspaceBillingRowsError = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => workspaceBillingRowsLoading = false);
     }
@@ -4722,7 +4738,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
     } catch (e) {
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Could not load platform wallet settings: ${friendlyErrorMessage(e)}')));
+            content: Text(
+                'Could not load platform wallet settings: ${friendlyErrorMessage(e)}')));
     } finally {
       if (mounted) setState(() => feeWalletLoading = false);
     }
@@ -4755,8 +4772,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
               'Legacy settings saved. These do not apply transaction commissions.')));
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Settings were not saved: ${friendlyErrorMessage(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text('Settings were not saved: ${friendlyErrorMessage(e)}')));
     } finally {
       if (mounted) setState(() => feeWalletSaving = false);
     }
@@ -4785,7 +4803,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Could not load workspace billing settings: ${friendlyErrorMessage(e)}')));
+            content: Text(
+                'Could not load workspace billing settings: ${friendlyErrorMessage(e)}')));
     } finally {
       if (mounted) setState(() => workspaceBillingSettingsLoading = false);
     }
@@ -4831,8 +4850,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
           content: Text('Workspace setup and subscription prices saved.')));
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Billing settings were not saved: ${friendlyErrorMessage(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Billing settings were not saved: ${friendlyErrorMessage(e)}')));
     } finally {
       if (mounted) setState(() => workspaceBillingSettingsSaving = false);
     }
@@ -4937,7 +4957,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(friendlyErrorMessage(e, fallback: 'Account status was not changed. Please try again.'))));
+          content: Text(friendlyErrorMessage(e,
+              fallback: 'Account status was not changed. Please try again.'))));
     }
   }
 
@@ -5800,7 +5821,9 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
   @override
   void initState() {
     super.initState();
-    section = widget.initialSection < 0 ? 0 : (widget.initialSection > 10 ? 10 : widget.initialSection);
+    section = widget.initialSection < 0
+        ? 0
+        : (widget.initialSection > 10 ? 10 : widget.initialSection);
     payerPhone.text =
         (app.user?['mpesaPhone'] ?? app.user?['phone'] ?? '').toString();
     loadSchools();
@@ -5970,8 +5993,9 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
             content: Text('School stamp saved and will appear on receipts.')));
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not save school stamp: ${friendlyErrorMessage(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not save school stamp: ${friendlyErrorMessage(e)}')));
     }
   }
 
@@ -6003,7 +6027,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
         setState(() =>
             schoolBilling = Map<String, dynamic>.from(result['billing'] ?? {}));
     } catch (e) {
-      if (mounted && schoolId == id) setState(() => error = friendlyErrorMessage(e));
+      if (mounted && schoolId == id)
+        setState(() => error = friendlyErrorMessage(e));
     } finally {
       if (mounted && schoolId == id)
         setState(() => schoolBillingLoading = false);
@@ -6184,7 +6209,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                         setDialogState(() => busy = false);
                         if (dialogContext.mounted)
                           ScaffoldMessenger.of(dialogContext).showSnackBar(
-                              SnackBar(content: Text(friendlyErrorMessage(error))));
+                              SnackBar(
+                                  content: Text(friendlyErrorMessage(error))));
                       }
                     },
               icon: busy
@@ -6559,8 +6585,9 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       if (!mounted) return;
       await loadSection();
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not delete $label: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not delete $label: ${friendlyErrorMessage(error)}')));
     } finally {
       _pendingSchoolDeletions.remove(key);
     }
@@ -7363,7 +7390,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Could not mark pupil as transferred: ${friendlyErrorMessage(error)}'),
+        content: Text(
+            'Could not mark pupil as transferred: ${friendlyErrorMessage(error)}'),
       ));
     }
   }
@@ -7616,8 +7644,9 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       if (mounted) loadSection();
     } catch (error) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not open private chat: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not open private chat: ${friendlyErrorMessage(error)}')));
     }
   }
 
@@ -7985,7 +8014,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                           color: Theme.of(context).colorScheme.secondary,
                           fontWeight: FontWeight.w600))),
             ...[
-field(schoolName, 'Official school name'),
+              field(schoolName, 'Official school name'),
               field(schoolCode, 'Proposed unique school code',
                   hint: 'e.g. NAIROBI-PRI'),
               field(schoolCounty, 'County where the school is located'),
@@ -9831,8 +9860,9 @@ class _HomeState extends State<Home> {
             const SnackBar(content: Text('Your Spark is live for 24 hours.')));
     } catch (error) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not share Spark: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text('Could not share Spark: ${friendlyErrorMessage(error)}')));
     }
   }
 
@@ -9904,7 +9934,9 @@ class _HomeState extends State<Home> {
           } catch (error) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Could not delete Spark: ${friendlyErrorMessage(error)}')),
+                SnackBar(
+                    content: Text(
+                        'Could not delete Spark: ${friendlyErrorMessage(error)}')),
               );
             }
           }
@@ -10241,8 +10273,9 @@ class _HomeState extends State<Home> {
           ));
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not open the conversation: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not open the conversation: ${friendlyErrorMessage(error)}')));
       }
     }
   }
@@ -10288,7 +10321,9 @@ class _HomeState extends State<Home> {
       if (alreadyRemoved) await loadMemories();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not delete memory: ${friendlyErrorMessage(error)}')),
+        SnackBar(
+            content: Text(
+                'Could not delete memory: ${friendlyErrorMessage(error)}')),
       );
     } finally {
       _deletingMemoryIds.remove(id);
@@ -10314,7 +10349,9 @@ class _HomeState extends State<Home> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update memory: ${friendlyErrorMessage(error)}')),
+        SnackBar(
+            content: Text(
+                'Could not update memory: ${friendlyErrorMessage(error)}')),
       );
     }
   }
@@ -10540,21 +10577,30 @@ class _HomeState extends State<Home> {
           child: IndexedStack(index: tab, children: [
             _chatHub(),
             BusinessOwnerDashboard(
-              apiCall: (String method, String path, [Map<String, dynamic>? body]) => app.api.call(method, path, body),
-              currentUserId: (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
-              onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              apiCall: (String method, String path,
+                      [Map<String, dynamic>? body]) =>
+                  app.api.call(method, path, body),
+              currentUserId:
+                  (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
+              onManage: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const BusinessHub(),
               )),
             ),
             _contacts(),
             const Profile(),
             SchoolOwnerDashboard(
-              apiCall: (String method, String path, [Map<String, dynamic>? body]) => app.api.call(method, path, body),
-              currentUserId: (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
-              onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              apiCall: (String method, String path,
+                      [Map<String, dynamic>? body]) =>
+                  app.api.call(method, path, body),
+              currentUserId:
+                  (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
+              onManage: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const SchoolWorkspacePage(),
               )),
-              onViewReceipts: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              onViewReceipts: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const SchoolWorkspacePage(initialSection: 8),
               )),
             ),
@@ -10642,8 +10688,9 @@ class _HomeState extends State<Home> {
     } catch (error) {
       await loadChats();
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not remove conversation: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not remove conversation: ${friendlyErrorMessage(error)}')));
     }
   }
 
@@ -10699,7 +10746,9 @@ class _HomeState extends State<Home> {
     if (chats.isEmpty) {
       return const Empty(
           icon: Icons.forum_outlined,
-          title: 'No conversations');
+          title: 'No conversations',
+          subtitle:
+              'Your conversations will appear here when you start chatting.');
     }
     return RefreshIndicator(
       onRefresh: loadChats,
@@ -10775,7 +10824,8 @@ class _HomeState extends State<Home> {
                 await loadChats();
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text('Could not remove conversation: ${friendlyErrorMessage(error)}')));
+                    content: Text(
+                        'Could not remove conversation: ${friendlyErrorMessage(error)}')));
               }
             },
             child: ListTile(
@@ -10870,8 +10920,9 @@ class _HomeState extends State<Home> {
     } catch (error) {
       await loadSavedContacts();
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not remove contact: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not remove contact: ${friendlyErrorMessage(error)}')));
     } finally {
       _deletingContactIds.remove(id);
     }
@@ -10891,8 +10942,9 @@ class _HomeState extends State<Home> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not load contacts: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not load contacts: ${friendlyErrorMessage(error)}')));
       }
     } finally {
       if (mounted) setState(() => contactsLoading = false);
@@ -11026,7 +11078,7 @@ class _HomeState extends State<Home> {
           onSubmitted: (_) => searchPhone(),
           decoration: InputDecoration(
             labelText: 'Find by phone number',
-prefixIcon: const Icon(Icons.phone),
+            prefixIcon: const Icon(Icons.phone),
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(
               tooltip: 'Search phone number',
@@ -11096,7 +11148,7 @@ prefixIcon: const Icon(Icons.phone),
           onChanged: search,
           decoration: const InputDecoration(
             labelText: 'Search by user name or email',
-prefixIcon: Icon(Icons.person_search),
+            prefixIcon: Icon(Icons.person_search),
             border: OutlineInputBorder(),
           ),
         ),
@@ -11289,7 +11341,9 @@ prefixIcon: Icon(Icons.person_search),
                             } catch (error) {
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(friendlyErrorMessage(error))),
+                                  SnackBar(
+                                      content:
+                                          Text(friendlyErrorMessage(error))),
                                 );
                               }
                             }
@@ -11531,8 +11585,8 @@ prefixIcon: Icon(Icons.person_search),
                     ));
               } catch (error) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(friendlyErrorMessage(error))));
                 }
               }
             },
@@ -11683,7 +11737,8 @@ class _PaymentHistoryState extends State<PaymentHistory> {
                                   } catch (e) {
                                     if (mounted) {
                                       messenger.showSnackBar(SnackBar(
-                                          content: Text(friendlyErrorMessage(e))));
+                                          content:
+                                              Text(friendlyErrorMessage(e))));
                                     }
                                   }
                                 });
@@ -11767,7 +11822,8 @@ class _PaymentHistoryState extends State<PaymentHistory> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+        messenger
+            .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
       }
     } finally {
       phone.dispose();
@@ -11785,7 +11841,8 @@ class _PaymentHistoryState extends State<PaymentHistory> {
       if (mounted) await payHistoryPayment(created);
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+        messenger
+            .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
       }
     }
   }
@@ -12425,11 +12482,16 @@ class _ChatState extends State<Chat> {
     final activeSocket = socket;
     final peerId = _directPeerId();
     final conversationId = widget.conversation['_id']?.toString() ?? '';
-    if (activeSocket == null || !activeSocket.connected || peerId == null || conversationId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connect to Chatify to start a call.')));
+    if (activeSocket == null ||
+        !activeSocket.connected ||
+        peerId == null ||
+        conversationId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Connect to Chatify to start a call.')));
       return;
     }
-    final callId = 'c${DateTime.now().microsecondsSinceEpoch}_${app.user?['id'] ?? app.user?['_id'] ?? 'u'}';
+    final callId =
+        'c${DateTime.now().microsecondsSinceEpoch}_${app.user?['id'] ?? app.user?['_id'] ?? 'u'}';
     final callRoute = Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ChatifyCallScreen(
         socket: activeSocket,
@@ -12452,20 +12514,28 @@ class _ChatState extends State<Chat> {
   }
 
   Future<void> _handleIncomingCall(dynamic data) async {
-    if (!mounted || _incomingCallDialogShown || data is! Map ||
+    if (!mounted ||
+        _incomingCallDialogShown ||
+        data is! Map ||
         widget.conversation['type'] != 'direct' ||
-        data['conversationId']?.toString() != widget.conversation['_id']?.toString() ||
-        data['calleeId']?.toString() != (app.user?['id'] ?? app.user?['_id'])?.toString()) return;
+        data['conversationId']?.toString() !=
+            widget.conversation['_id']?.toString() ||
+        data['calleeId']?.toString() !=
+            (app.user?['id'] ?? app.user?['_id'])?.toString()) return;
     final callId = data['callId']?.toString() ?? '';
     final callerId = data['callerId']?.toString() ?? '';
     final callType = data['callType']?.toString() ?? '';
-    if (callId.isEmpty || callerId != _directPeerId() || !['audio', 'video'].contains(callType)) return;
+    if (callId.isEmpty ||
+        callerId != _directPeerId() ||
+        !['audio', 'video'].contains(callType)) return;
     _incomingCallDialogShown = true;
     final accepted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: Text(callType == 'video' ? 'Incoming video call' : 'Incoming voice call'),
+        title: Text(callType == 'video'
+            ? 'Incoming video call'
+            : 'Incoming voice call'),
         content: Text('${_directPeerName() ?? 'Your contact'} is calling you.'),
         actions: [
           TextButton(
@@ -12534,7 +12604,11 @@ class _ChatState extends State<Chat> {
     socket!.on('call:incoming', _handleIncomingCall);
     socket!.on('call:error', (data) {
       if (!mounted || data is! Map) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(Exception(data['message']?.toString() ?? 'Call could not be started.'), fallback: 'Call could not be started. Please try again.'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(friendlyErrorMessage(
+              Exception(
+                  data['message']?.toString() ?? 'Call could not be started.'),
+              fallback: 'Call could not be started. Please try again.'))));
     });
     socket!.on('typing:start', (data) {
       if (!mounted ||
@@ -13557,8 +13631,8 @@ class _ChatState extends State<Chat> {
         if (mounted) setState(() => payments = mergePayment(payments, payment));
       } catch (error) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(friendlyErrorMessage(error))));
         }
       }
     }
@@ -13955,8 +14029,8 @@ class _ChatState extends State<Chat> {
                         if (sheet.mounted) Navigator.pop(sheet);
                       } catch (error) {
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(friendlyErrorMessage(error))));
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(friendlyErrorMessage(error))));
                         }
                       } finally {
                         email.dispose();
@@ -14000,7 +14074,8 @@ class _ChatState extends State<Chat> {
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                          content: Text(friendlyErrorMessage(error))));
+                                          content: Text(
+                                              friendlyErrorMessage(error))));
                                 }
                               }
                             },
@@ -14035,8 +14110,8 @@ class _ChatState extends State<Chat> {
                         }
                       } catch (error) {
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(friendlyErrorMessage(error))));
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(friendlyErrorMessage(error))));
                         }
                       }
                     })
@@ -14180,7 +14255,9 @@ class _ChatState extends State<Chat> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not download image: ${friendlyErrorMessage(error)}')),
+          SnackBar(
+              content: Text(
+                  'Could not download image: ${friendlyErrorMessage(error)}')),
         );
       }
     }
@@ -14365,8 +14442,9 @@ class _ChatState extends State<Chat> {
               : 'Memory saved to your Memory Cards.')));
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not save memory: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text('Could not save memory: ${friendlyErrorMessage(error)}')));
       }
     } finally {
       if (mounted) setState(() => savingMemorySuggestion = false);
@@ -14547,7 +14625,8 @@ class _ChatState extends State<Chat> {
       } catch (error) {
         if (mounted)
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text('Could not discard queued message: ${friendlyErrorMessage(error)}')));
+              content: Text(
+                  'Could not discard queued message: ${friendlyErrorMessage(error)}')));
       }
       return;
     }
@@ -14568,8 +14647,9 @@ class _ChatState extends State<Chat> {
       });
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete message: ${friendlyErrorMessage(error)}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Could not delete message: ${friendlyErrorMessage(error)}')));
       await load();
     }
   }
@@ -15615,8 +15695,9 @@ class _ProfileState extends State<Profile> {
           const SnackBar(content: Text('Profile picture updated.')));
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not update picture: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not update picture: ${friendlyErrorMessage(error)}')));
       }
     }
   }
@@ -15661,7 +15742,9 @@ class _ProfileState extends State<Profile> {
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not remove profile picture: ${friendlyErrorMessage(error)}')),
+          SnackBar(
+              content: Text(
+                  'Could not remove profile picture: ${friendlyErrorMessage(error)}')),
         );
     } finally {
       if (mounted) {
@@ -15746,68 +15829,129 @@ class _ProfileState extends State<Profile> {
     final passphrase = TextEditingController();
     String? bundle;
     try {
-      await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Transfer encryption to another device'),
-          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Use a passphrase of at least 12 characters. Keep it private.'),
-            const SizedBox(height: 12),
-            TextField(controller: passphrase, obscureText: true, decoration: const InputDecoration(labelText: 'Transfer passphrase')),
-            if (bundle != null) ...[
-              const SizedBox(height: 12),
-              const Text('Copy this complete transfer code to your new device:'),
-              SelectableText(bundle!, style: const TextStyle(fontSize: 11)),
-            ],
-          ])),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
-            if (bundle == null) FilledButton(onPressed: () async {
-              try {
-                final id = _authenticatedUserId(context.read<AppState>().user);
-                final value = await ChatifyE2EE.instance.exportKeyTransfer(id, passphrase.text);
-                setDialogState(() => bundle = value);
-              } catch (error) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(error))));
-              }
-            }, child: const Text('Create transfer code')),
-          ],
-        ),
-      ));
-    } finally { passphrase.dispose(); }
+      await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+                builder: (dialogContext, setDialogState) => AlertDialog(
+                  title: const Text('Transfer encryption to another device'),
+                  content: SingleChildScrollView(
+                      child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        const Text(
+                            'Use a passphrase of at least 12 characters. Keep it private.'),
+                        const SizedBox(height: 12),
+                        TextField(
+                            controller: passphrase,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                                labelText: 'Transfer passphrase')),
+                        if (bundle != null) ...[
+                          const SizedBox(height: 12),
+                          const Text(
+                              'Copy this complete transfer code to your new device:'),
+                          SelectableText(bundle!,
+                              style: const TextStyle(fontSize: 11)),
+                        ],
+                      ])),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Close')),
+                    if (bundle == null)
+                      FilledButton(
+                          onPressed: () async {
+                            try {
+                              final id = _authenticatedUserId(
+                                  context.read<AppState>().user);
+                              final value = await ChatifyE2EE.instance
+                                  .exportKeyTransfer(id, passphrase.text);
+                              setDialogState(() => bundle = value);
+                            } catch (error) {
+                              if (mounted)
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content:
+                                            Text(friendlyErrorMessage(error))));
+                            }
+                          },
+                          child: const Text('Create transfer code')),
+                  ],
+                ),
+              ));
+    } finally {
+      passphrase.dispose();
+    }
   }
 
   Future<void> importEncryptionKey() async {
     final passphrase = TextEditingController();
     final bundle = TextEditingController();
     try {
-      await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-        title: const Text('Restore encryption on this device'),
-        content: SizedBox(width: 520, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Enter the transfer code and passphrase from your old device.'),
-          const SizedBox(height: 12),
-          TextField(controller: bundle, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'Transfer code', border: OutlineInputBorder())),
-          const SizedBox(height: 12),
-          TextField(controller: passphrase, obscureText: true, decoration: const InputDecoration(labelText: 'Transfer passphrase', border: OutlineInputBorder())),
-        ]))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          FilledButton(onPressed: () async {
-            try {
-              final appState = context.read<AppState>();
-              final id = _authenticatedUserId(appState.user);
-              final registered = appState.user?['encryptionPublicKey']?.toString();
-              await ChatifyE2EE.instance.importKeyTransfer(id, passphrase.text, bundle.text.trim(), registeredPublicKey: registered);
-              await appState.ensureEncryptionKey();
-              appState.clearEncryptionError();
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Encryption key restored.')));
-            } catch (error) {
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Key transfer failed: ${friendlyErrorMessage(error)}')));
-            }
-          }, child: const Text('Restore key')),
-        ],
-      ));
-    } finally { passphrase.dispose(); bundle.dispose(); }
+      await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+                title: const Text('Restore encryption on this device'),
+                content: SizedBox(
+                    width: 520,
+                    child: SingleChildScrollView(
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Text(
+                          'Enter the transfer code and passphrase from your old device.'),
+                      const SizedBox(height: 12),
+                      TextField(
+                          controller: bundle,
+                          minLines: 3,
+                          maxLines: 6,
+                          decoration: const InputDecoration(
+                              labelText: 'Transfer code',
+                              border: OutlineInputBorder())),
+                      const SizedBox(height: 12),
+                      TextField(
+                          controller: passphrase,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                              labelText: 'Transfer passphrase',
+                              border: OutlineInputBorder())),
+                    ]))),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('Cancel')),
+                  FilledButton(
+                      onPressed: () async {
+                        try {
+                          final appState = context.read<AppState>();
+                          final id = _authenticatedUserId(appState.user);
+                          final registered =
+                              appState.user?['encryptionPublicKey']?.toString();
+                          await ChatifyE2EE.instance.importKeyTransfer(
+                              id, passphrase.text, bundle.text.trim(),
+                              registeredPublicKey: registered);
+                          await appState.ensureEncryptionKey();
+                          appState.clearEncryptionError();
+                          if (dialogContext.mounted)
+                            Navigator.pop(dialogContext);
+                          if (mounted)
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Encryption key restored.')));
+                        } catch (error) {
+                          if (mounted)
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(
+                                    'Key transfer failed: ${friendlyErrorMessage(error)}')));
+                        }
+                      },
+                      child: const Text('Restore key')),
+                ],
+              ));
+    } finally {
+      passphrase.dispose();
+      bundle.dispose();
+    }
   }
 
   Future<void> resetEncryptionKey() async {
@@ -15819,8 +15963,12 @@ class _ProfileState extends State<Profile> {
           'Use this only when your old phone and every saved recovery code are unavailable. Chatify will create a new encryption identity for this account. You will be able to send and receive new encrypted messages, but messages encrypted for your previous key cannot be recovered and will remain locked. Other devices using the old key will need to be set up again.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Create new key')),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Create new key')),
         ],
       ),
     );
@@ -15829,11 +15977,14 @@ class _ProfileState extends State<Profile> {
       await context.read<AppState>().resetEncryptionForThisDevice();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('New encryption identity created. You can now send and receive new encrypted messages. Old encrypted history cannot be opened without the previous key.'),
+        content: Text(
+            'New encryption identity created. You can now send and receive new encrypted messages. Old encrypted history cannot be opened without the previous key.'),
       ));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not reset encryption: ${friendlyErrorMessage(error)}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Could not reset encryption: ${friendlyErrorMessage(error)}')));
     }
   }
 
@@ -15884,7 +16035,9 @@ class _ProfileState extends State<Profile> {
                           } catch (error) {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(friendlyErrorMessage(error))));
+                                  SnackBar(
+                                      content:
+                                          Text(friendlyErrorMessage(error))));
                             }
                           }
                         },
@@ -15973,16 +16126,40 @@ class _ProfileState extends State<Profile> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
-                Icon(Icons.lock_outline, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.lock_outline,
+                    color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
-                const Expanded(child: Text('Encryption & key recovery', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                const Expanded(
+                    child: Text('Encryption & key recovery',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold))),
               ]),
               const SizedBox(height: 8),
               const SizedBox(height: 10),
-              SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: exportEncryptionKey, icon: const Icon(Icons.ios_share), label: const Text('Transfer key from this device'))),
-              SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: importEncryptionKey, icon: const Icon(Icons.key), label: const Text('Restore key on this device'))),
-              SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: resetEncryptionKey, icon: const Icon(Icons.restart_alt), label: const Text('Lost old phone? Set up a new key'))),
-              if (app.encryptionError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Encryption setup: ${app.encryptionError}', style: TextStyle(color: Theme.of(context).colorScheme.error))),
+              SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                      onPressed: exportEncryptionKey,
+                      icon: const Icon(Icons.ios_share),
+                      label: const Text('Transfer key from this device'))),
+              SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                      onPressed: importEncryptionKey,
+                      icon: const Icon(Icons.key),
+                      label: const Text('Restore key on this device'))),
+              SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                      onPressed: resetEncryptionKey,
+                      icon: const Icon(Icons.restart_alt),
+                      label: const Text('Lost old phone? Set up a new key'))),
+              if (app.encryptionError != null)
+                Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('Encryption setup: ${app.encryptionError}',
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error))),
             ],
           ),
         ),
@@ -16503,7 +16680,8 @@ class _StorefrontPageState extends State<StorefrontPage> {
   bool loading = true, checkingOut = false;
   String? error, paymentId, notice;
   AppState get app => context.read<AppState>();
-  bool get orderCheckoutSupported => storefront['orderCheckoutSupported'] == true;
+  bool get orderCheckoutSupported =>
+      storefront['orderCheckoutSupported'] == true;
 
   @override
   void initState() {
@@ -16629,7 +16807,9 @@ class _StorefrontPageState extends State<StorefrontPage> {
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Unable to open seller chat: ${friendlyErrorMessage(e)}')),
+          SnackBar(
+              content: Text(
+                  'Unable to open seller chat: ${friendlyErrorMessage(e)}')),
         );
     }
   }
@@ -17352,37 +17532,50 @@ class _BusinessHubState extends State<BusinessHub> {
                           ? null
                           : () async {
                               try {
-                                final source = await showModalBottomSheet<ImageSource>(
+                                final source =
+                                    await showModalBottomSheet<ImageSource>(
                                   context: dialogContext,
                                   builder: (sheetContext) => SafeArea(
                                     child: Wrap(
                                       children: [
                                         ListTile(
-                                          leading: const Icon(Icons.photo_library_outlined),
-                                          title: const Text('Choose from gallery'),
-                                          subtitle: const Text('Select multiple product images'),
-                                          onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+                                          leading: const Icon(
+                                              Icons.photo_library_outlined),
+                                          title:
+                                              const Text('Choose from gallery'),
+                                          subtitle: const Text(
+                                              'Select multiple product images'),
+                                          onTap: () => Navigator.pop(
+                                              sheetContext,
+                                              ImageSource.gallery),
                                         ),
                                         ListTile(
-                                          leading: const Icon(Icons.photo_camera_outlined),
+                                          leading: const Icon(
+                                              Icons.photo_camera_outlined),
                                           title: const Text('Take a photo'),
-                                          subtitle: const Text('Capture a product image now'),
-                                          onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+                                          subtitle: const Text(
+                                              'Capture a product image now'),
+                                          onTap: () => Navigator.pop(
+                                              sheetContext, ImageSource.camera),
                                         ),
                                       ],
                                     ),
                                   ),
                                 );
-                                if (source == null || !dialogContext.mounted) return;
+                                if (source == null || !dialogContext.mounted)
+                                  return;
                                 final List<dynamic> selected;
                                 if (source == ImageSource.camera) {
-                                  final captured = await ImagePicker().pickImage(
+                                  final captured =
+                                      await ImagePicker().pickImage(
                                     source: ImageSource.camera,
                                     imageQuality: 85,
                                     maxWidth: 1800,
                                     maxHeight: 1800,
                                   );
-                                  selected = captured == null ? <dynamic>[] : <dynamic>[captured];
+                                  selected = captured == null
+                                      ? <dynamic>[]
+                                      : <dynamic>[captured];
                                 } else {
                                   selected = await ImagePicker().pickMultiImage(
                                     imageQuality: 85,
@@ -17390,7 +17583,8 @@ class _BusinessHubState extends State<BusinessHub> {
                                     maxHeight: 1800,
                                   );
                                 }
-                                if (selected.isEmpty || !dialogContext.mounted) return;
+                                if (selected.isEmpty || !dialogContext.mounted)
+                                  return;
                                 setDialogState(
                                     () => uploadingCatalogImages = true);
                                 for (final file in selected) {
@@ -17956,8 +18150,9 @@ class _BusinessHubState extends State<BusinessHub> {
                 response['notice']?.toString() ?? 'Global tax rate saved.')));
     } catch (error) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not save global tax rate: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not save global tax rate: ${friendlyErrorMessage(error)}')));
     } finally {
       country.dispose();
       currency.dispose();
@@ -18746,8 +18941,9 @@ class _BusinessHubState extends State<BusinessHub> {
                 response['notice']?.toString() ?? 'Delivery details saved.')));
     } catch (error) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not save delivery details: ${friendlyErrorMessage(error)}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Could not save delivery details: ${friendlyErrorMessage(error)}')));
     } finally {
       address.dispose();
       provider.dispose();
@@ -19794,8 +19990,9 @@ class _MerchantPosPageState extends State<MerchantPosPage> {
         item = Map<String, dynamic>.from(details['charge'] ?? item);
       } catch (e) {
         if (mounted)
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Could not load payment QR: ${friendlyErrorMessage(e)}')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(
+                  'Could not load payment QR: ${friendlyErrorMessage(e)}')));
         return;
       }
     }
