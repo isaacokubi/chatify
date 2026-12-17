@@ -1328,9 +1328,9 @@ Uint8List _buildSchoolFeeReceiptPdf(Map<String, dynamic> payment) {
 
 String friendlyErrorMessage(Object error, {String fallback = 'Something went wrong. Please try again.'}) {
   final raw = error is ApiException ? error.message : error.toString();
-  final message = raw.replaceFirst(RegExp(r'^(Exception|StateError):\s*'), '').trim();
+  final message = raw.replaceFirst(RegExp(r'^(Exception|StateError):\\s*'), '').trim();
   final lower = message.toLowerCase();
-  if (error is TimeoutException ||
+  final offline = error is TimeoutException ||
       lower.contains('socketexception') ||
       lower.contains('clientexception') ||
       lower.contains('failed host lookup') ||
@@ -1341,11 +1341,20 @@ String friendlyErrorMessage(Object error, {String fallback = 'Something went wro
       lower.contains('handshakeexception') ||
       lower.contains('network request failed') ||
       lower.contains('xmlhttprequest error') ||
-      lower.contains('timed out')) {
-    return 'Connect to the internet or Wi-Fi to continue.';
-  }
+      lower.contains('failed to fetch') ||
+      lower.contains('connectionerror') ||
+      lower.contains('networkerror') ||
+      lower.contains('connection lost') ||
+      lower.contains('connection terminated') ||
+      lower.contains('no internet') ||
+      lower.contains('internet connection') ||
+      lower.contains('errno = 101') ||
+      lower.contains('errno = 113') ||
+      lower.contains('timed out') ||
+      lower.contains('timeout');
+  if (offline) return 'Connect to the internet or switch on Wi-Fi to continue.';
   if (error is ApiException) {
-    if (error.statusCode == 408) return 'Connect to the internet or Wi-Fi to continue.';
+    if (error.statusCode == 408) return 'Connect to the internet or switch on Wi-Fi to continue.';
     if (error.statusCode == 401) return 'Your session has expired. Please sign in again.';
     if (error.statusCode == 403) return 'You don’t have permission to do that.';
     if (error.statusCode == 404) return 'This information is not available.';
@@ -1357,7 +1366,9 @@ String friendlyErrorMessage(Object error, {String fallback = 'Something went wro
       lower.contains('http ') ||
       lower.contains('api returned') ||
       lower.contains('exception') ||
-      lower.contains('stack trace')) {
+      lower.contains('stack trace') ||
+      lower.contains('socket') ||
+      lower.contains('handshake')) {
     return fallback;
   }
   if (message.isEmpty || message.length > 180) return fallback;
@@ -10708,8 +10719,7 @@ class _HomeState extends State<Home> {
     if (chats.isEmpty) {
       return const Empty(
           icon: Icons.forum_outlined,
-          title: 'No conversations',
-          subtitle: 'Search Contacts to start a chat.');
+          title: 'No conversations');
     }
     return RefreshIndicator(
       onRefresh: loadChats,
