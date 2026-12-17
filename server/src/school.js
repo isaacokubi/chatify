@@ -4,7 +4,7 @@
 import { randomUUID, randomBytes, createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import { createDarajaProvider, isValidDarajaCallbackToken, normalizeMpesaPhone, resolveCallbackOutcome, callbackMatchesDarajaStatus, reconciliationRetryAt, isSandboxAllowedInProduction } from './payments.js';
 import {getWorkspaceBillingStatus} from './workspace-billing-access.js';
-import {normalizeFeeStructureInput, calculateSchoolFeeBalance} from './school-fees.js';
+import {normalizeFeeStructureInput, calculateSchoolFeeBalance, summarizeSchoolFeeLedger} from './school-fees.js';
 import rateLimit from 'express-rate-limit';
 
 export function encryptSchoolSecret(value, secret = process.env.SCHOOL_PAYMENT_ENCRYPTION_KEY) {
@@ -422,6 +422,34 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
     } catch (error) { return next(error); }
   };
 
+  // Owner-only operational summary. Only confirmed fee payments reduce liabilities.
+  app.get('/api/schools/:schoolId/dashboard-summary', auth, requireRole('admin'), async (req, res, next) => {
+    try {
+      const eatNow = new Date(Date.now() + 3 * 60 * 60 * 1000);
+      const startOfDay = new Date(Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate()) - 3 * 60 * 60 * 1000);
+      const startOfMonth = new Date(Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), 1) - 3 * 60 * 60 * 1000);
+      const [activeStudents, admissionsThisMonth, members, staff, attendanceRows, charges, confirmedPayments] = await Promise.all([
+        SchoolStudent.countDocuments({ schoolId: req.params.schoolId, active: true }),
+        SchoolStudent.countDocuments({ schoolId: req.params.schoolId, createdAt: { $gte: startOfMonth } }),
+        Membership.countDocuments({ schoolId: req.params.schoolId, active: true }),
+        Membership.countDocuments({ schoolId: req.params.schoolId, active: true, role: 'staff' }),
+        SchoolAttendance.aggregate([
+          { $match: { schoolId: new O(req.params.schoolId), date: { $gte: startOfDay, $lt: new Date(startOfDay.getTime() + 86400000) } } },
+          { $group: { _id: '$status', count: { $sum: 1 } } },
+        ]),
+        SchoolStudentCharge.find({ schoolId: req.params.schoolId }).select('studentId academicYear term totalAmount credits').lean(),
+        FeePayment.find({ schoolId: req.params.schoolId, status: 'CONFIRMED', studentId: { $exists: true, $ne: null } }).select('studentId academicYear term amount status').lean(),
+      ]);
+      const fees = summarizeSchoolFeeLedger(charges, confirmedPayments);
+      const attendance = { present: 0, absent: 0, late: 0, excused: 0, total: 0 };
+      for (const row of attendanceRows) {
+        if (Object.hasOwn(attendance, row._id)) attendance[row._id] = row.count;
+        attendance.total += row.count;
+      }
+      return res.json({ summary: { activeStudents, admissionsThisMonth, members, staff, attendance, fees, generatedAt: new Date().toISOString() } });
+    } catch (error) { return next(error); }
+  });
+
   function isSchoolVerificationAdmin(req) {
     const allowed = String(process.env.SCHOOL_VERIFICATION_ADMIN_EMAILS || '')
       .split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
@@ -503,6 +531,29 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
   // Only an approved verification request may create a production workspace.
   app.post('/api/schools', auth, async (_req, res) => {
     return res.status(403).json({ error: 'School workspaces require verification first. Submit a school verification request instead.' });
+  });
+
+  // Public directory exposes only verified workspace names and public codes.
+  // Discovery never grants membership; invitation checks remain mandatory.
+  app.get('/api/schools/directory', async (req, res, next) => {
+    try {
+      const query = String(req.query.q || '').trim().slice(0, 100);
+      if (query.length < 2) return res.json({ schools: [] });
+      const safe = query.replace(/[^a-z0-9\s'-]/gi, ' ').replace(/\s+/g, ' ').trim();
+      const schools = await School.find({ name: { $regex: safe, $options: 'i' } })
+        .select('name code').sort({ name: 1 }).limit(20).lean();
+      return res.json({ schools: schools.map(s => ({ id: String(s._id), name: s.name, code: s.code })) });
+    } catch (error) { return next(error); }
+  });
+
+  app.get('/api/schools/public/:code', async (req, res, next) => {
+    try {
+      const code = String(req.params.code || '').trim().toUpperCase();
+      if (!/^[A-Z0-9-]{3,24}$/.test(code)) return res.status(404).json({ error: 'School not found.' });
+      const school = await School.findOne({ code }).select('name code').lean();
+      if (!school) return res.status(404).json({ error: 'School not found.' });
+      return res.json({ school: { name: school.name, code: school.code } });
+    } catch (error) { return next(error); }
   });
 
   app.get('/api/schools', auth, async (req, res, next) => {

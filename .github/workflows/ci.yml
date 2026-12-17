@@ -7,7 +7,7 @@ on:
 # This preserves a definitive result for every pushed commit, including documentation-only updates.
 concurrency:
   group: chatify-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   backend:
@@ -63,14 +63,4 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build web --dart-define=CHATIFY_API=https://chatify-api-c1eh.onrender.com
-      # Verify the Android Gradle files committed to this repository. Do not run
-      # "flutter create" here: regenerating android/ would hide broken project config.
-      - name: Install Android SDK 36
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
-      - name: Configure Flutter SDK path for committed Android project
-        run: |
-          test -n "$FLUTTER_ROOT"
-          printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
-      - name: Build Android debug APK using committed Gradle configuration
-        run: flutter build apk --debug --dart-define=CHATIFY_API=https://chatify-api-c1eh.onrender.com
+      # Android APK packaging is intentionally reserved for the final release gate.

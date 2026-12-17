@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeFeeStructureInput, calculateSchoolFeeBalance} from './school-fees.js';
+import {normalizeFeeStructureInput, calculateSchoolFeeBalance, summarizeSchoolFeeLedger} from './school-fees.js';
 
 test('normalizes a class-specific fee structure and sums multiple items exactly', () => {
   assert.deepEqual(normalizeFeeStructureInput({
@@ -58,4 +58,23 @@ test('unconfigured classes are not represented as zero-fee or paid', () => {
 test('balance rejects non-integer monetary amounts instead of silently rounding', () => {
   assert.throws(() => calculateSchoolFeeBalance({chargeAmount:10.5}), /whole-KSh/);
   assert.throws(() => calculateSchoolFeeBalance({chargeAmount:10,payments:[{status:'CONFIRMED',amount:2.5}]}), /whole-KSh/);
+});
+
+
+test('school dashboard fee totals count only confirmed payments for the matching pupil period', () => {
+  assert.deepEqual(summarizeSchoolFeeLedger([
+    {studentId:'pupil-1', academicYear:'2027', term:'Term 1', totalAmount:15000, credits:1000},
+    {studentId:'pupil-2', academicYear:'2027', term:'Term 1', totalAmount:10000, credits:0},
+  ], [
+    {studentId:'pupil-1', academicYear:'2027', term:'Term 1', amount:5000, status:'CONFIRMED'},
+    {studentId:'pupil-1', academicYear:'2027', term:'Term 1', amount:2500, status:'PENDING_STK'},
+    {studentId:'pupil-2', academicYear:'2027', term:'Term 1', amount:4000, status:'CONFIRMED'},
+    {studentId:'pupil-2', academicYear:'2026', term:'Term 3', amount:9000, status:'CONFIRMED'},
+  ]), {charged:24000, paid:9000, outstanding:15000, overpaid:0, charges:2});
+});
+
+test('school dashboard fee totals reject invalid confirmed amounts', () => {
+  assert.throws(() => summarizeSchoolFeeLedger([
+    {studentId:'pupil-1', academicYear:'2027', term:'Term 1', totalAmount:1000, credits:0},
+  ], [{studentId:'pupil-1', academicYear:'2027', term:'Term 1', amount:10.5, status:'CONFIRMED'}]), /whole-KSh/);
 });

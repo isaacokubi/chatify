@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
 typedef OwnerDashboardApiCall = Future<Map<String, dynamic>>
     Function(String method, String path, [Map<String, dynamic>? body]);
@@ -112,16 +113,17 @@ class _OwnerSectionHeading extends StatelessWidget {
 
 class _OwnerActionTile extends StatelessWidget {
   const _OwnerActionTile(
-      {required this.icon, required this.title, required this.onTap});
+      {required this.icon, required this.title, required this.onTap, this.subtitle});
   final IconData icon;
   final String title;
+  final String? subtitle;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Card(
           child: ListTile(
         leading: CircleAvatar(child: Icon(icon)),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const SizedBox.shrink(),
+        subtitle: subtitle == null ? const SizedBox.shrink() : Text(subtitle!),
         trailing: const Icon(Icons.arrow_forward_ios, size: 15),
         onTap: onTap,
       ));
@@ -151,9 +153,14 @@ IconData _businessMetricIcon(String label) {
 IconData _schoolMetricIcon(String label) {
   switch (label) {
     case 'Students':
+    case 'Active students':
       return Icons.groups_2_outlined;
+    case 'Admissions this month':
+      return Icons.person_add_alt_1_outlined;
     case 'Attendance records':
+    case 'Attendance today':
       return Icons.fact_check_outlined;
+    case 'Staff members':
     case 'School members':
       return Icons.badge_outlined;
     case 'Fee balances':
@@ -170,11 +177,19 @@ class SchoolOwnerDashboard extends StatefulWidget {
     required this.currentUserId,
     required this.onManage,
     this.onViewReceipts,
+    this.onViewStudents,
+    this.onViewAttendance,
+    this.onViewFees,
+    this.onViewMembers,
   });
   final OwnerDashboardApiCall apiCall;
   final String currentUserId;
   final VoidCallback onManage;
   final VoidCallback? onViewReceipts;
+  final ValueChanged<String>? onViewStudents;
+  final ValueChanged<String>? onViewAttendance;
+  final ValueChanged<String>? onViewFees;
+  final ValueChanged<String>? onViewMembers;
 
   @override
   State<SchoolOwnerDashboard> createState() => _SchoolOwnerDashboardState();
@@ -184,6 +199,8 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
   List<Map<String, dynamic>> _ownedSchools = [];
   Map<String, dynamic>? _school;
   Map<String, int> _metrics = {};
+  Map<String, dynamic> _finance = {};
+  Map<String, int> _attendanceToday = {};
   Map<String, dynamic> _billing = {};
   bool _billingLocked = false;
   bool _billingBusy = false;
@@ -225,6 +242,8 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
             _ownedSchools = owned;
             _school = null;
             _metrics = {};
+            _finance = {};
+            _attendanceToday = {};
             _billing = {};
             _billingLocked = false;
             _loading = false;
@@ -243,16 +262,16 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
             _billing = billing;
             _billingLocked = true;
             _metrics = {};
+            _finance = {};
+            _attendanceToday = {};
             _loading = false;
           });
         return;
       }
-      final results = await Future.wait([
-        widget.apiCall('GET', '/api/schools/$id/students?page=1&limit=1'),
-        widget.apiCall('GET', '/api/schools/$id/attendance?page=1&limit=1'),
-        widget.apiCall('GET', '/api/schools/$id/members?page=1&limit=1'),
-        widget.apiCall('GET', '/api/schools/$id/fee-balances?page=1&limit=1'),
-      ]);
+      final summaryResult = await widget.apiCall('GET', '/api/schools/$id/dashboard-summary');
+      final summary = Map<String, dynamic>.from(summaryResult['summary'] ?? {});
+      final attendance = Map<String, dynamic>.from(summary['attendance'] ?? {});
+      final finance = Map<String, dynamic>.from(summary['fees'] ?? {});
       if (!mounted) return;
       setState(() {
         _ownedSchools = owned;
@@ -260,11 +279,19 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
         _billing = billing;
         _billingLocked = false;
         _metrics = {
-          'Students': _count(results[0]['total']),
-          'Attendance records': _count(results[1]['total']),
-          'School members': _count(results[2]['total']),
-          'Fee balances': _count(results[3]['total']),
+          'Active students': _count(summary['activeStudents']),
+          'Admissions this month': _count(summary['admissionsThisMonth']),
+          'Attendance today': _count(attendance['total']),
+          'Staff members': _count(summary['staff']),
+          'School members': _count(summary['members']),
         };
+        _attendanceToday = {
+          'Present': _count(attendance['present']),
+          'Absent': _count(attendance['absent']),
+          'Late': _count(attendance['late']),
+          'Excused': _count(attendance['excused']),
+        };
+        _finance = finance;
         _loading = false;
       });
     } catch (error) {
@@ -274,6 +301,19 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
           _loading = false;
         });
     }
+  }
+
+  VoidCallback _openSchoolSection(ValueChanged<String>? callback) {
+    final id = _school?['id']?.toString() ?? '';
+    return callback == null ? widget.onManage : () => callback(id);
+  }
+
+  Future<void> _shareSchool(Map<String, dynamic> school) async {
+    final name = school['name']?.toString().trim() ?? 'School';
+    final code = school['code']?.toString().trim() ?? '';
+    if (code.isEmpty) return;
+    final url = 'https://chatify-mobile.vercel.app/school/${Uri.encodeComponent(code)}';
+    await Share.share('View $name on Chatify\n$url\nSchool invitation code: $code');
   }
 
   Future<void> _payWorkspaceBilling(String billingType) async {
@@ -426,8 +466,17 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(school['name']?.toString() ?? 'School',
-                            style: Theme.of(context).textTheme.headlineSmall),
+                        Row(children: [
+                          Expanded(child: Text(school['name']?.toString() ?? 'School',
+                              style: Theme.of(context).textTheme.headlineSmall)),
+                          IconButton(
+                            tooltip: 'Share school profile',
+                            onPressed: () => _shareSchool(school),
+                            icon: const Icon(Icons.share_outlined),
+                          ),
+                        ]),
+                        Text('School code: ${school['code'] ?? '—'}',
+                            style: Theme.of(context).textTheme.bodySmall),
                         const SizedBox(height: 6),
                         if (_ownedSchools.length > 1) ...[
                           const SizedBox(height: 12),
@@ -498,7 +547,7 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
                 )),
               ],
               if (!_billingLocked) ...[
-                Text('School overview',
+                Text('School control centre',
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 LayoutBuilder(builder: (context, constraints) {
@@ -519,31 +568,44 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
                         .toList(),
                   );
                 }),
+                const _OwnerSectionHeading('Financial position'),
+                LayoutBuilder(builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 640 ? 3 : 1;
+                  String money(dynamic value) => NumberFormat('#,##0').format(_count(value));
+                  return GridView.count(
+                    crossAxisCount: columns, shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    childAspectRatio: columns == 1 ? 4.0 : 1.7,
+                    crossAxisSpacing: 8, mainAxisSpacing: 8,
+                    children: [
+                      _OwnerMetricCard(label: 'Fees charged · KSh', value: money(_finance['charged']), icon: Icons.receipt_long_outlined),
+                      _OwnerMetricCard(label: 'Confirmed paid · KSh', value: money(_finance['paid']), icon: Icons.verified_outlined),
+                      _OwnerMetricCard(label: 'Outstanding · KSh', value: money(_finance['outstanding']), icon: Icons.account_balance_wallet_outlined),
+                    ],
+                  );
+                }),
+                const _OwnerSectionHeading('Today’s attendance'),
+                Wrap(spacing: 8, runSpacing: 8, children: _attendanceToday.entries.map((entry) =>
+                  Chip(label: Text('${entry.key}: ${entry.value}'))).toList()),
                 const _OwnerSectionHeading('School operations'),
-                _OwnerActionTile(
-                    icon: Icons.groups_2_outlined,
-                    title: 'Students & admissions',
-                    onTap: widget.onManage),
-                _OwnerActionTile(
-                    icon: Icons.fact_check_outlined,
-                    title: 'Attendance',
-                    onTap: widget.onManage),
-                _OwnerActionTile(
-                    icon: Icons.account_balance_wallet_outlined,
-                    title: 'Fees & balances',
-                    onTap: widget.onManage),
-                _OwnerActionTile(
-                    icon: Icons.receipt_long_outlined,
-                    title: 'Pupil fee receipts',
+                _OwnerActionTile(icon: Icons.groups_2_outlined, title: 'Students & admissions',
+                    subtitle: 'Register pupils, review active learners and manage transfers',
+                    onTap: _openSchoolSection(widget.onViewStudents)),
+                _OwnerActionTile(icon: Icons.fact_check_outlined, title: 'Attendance',
+                    subtitle: 'Record and review daily class attendance',
+                    onTap: _openSchoolSection(widget.onViewAttendance)),
+                _OwnerActionTile(icon: Icons.account_balance_wallet_outlined, title: 'Fees & balances',
+                    subtitle: 'Manage fee structures, charges and pupil balances',
+                    onTap: _openSchoolSection(widget.onViewFees)),
+                _OwnerActionTile(icon: Icons.receipt_long_outlined, title: 'Pupil fee receipts',
+                    subtitle: 'Review confirmed payments and open official receipts',
                     onTap: widget.onViewReceipts ?? widget.onManage),
-                _OwnerActionTile(
-                    icon: Icons.badge_outlined,
-                    title: 'Staff & school members',
-                    onTap: widget.onManage),
-                FilledButton.icon(
-                    onPressed: widget.onManage,
+                _OwnerActionTile(icon: Icons.badge_outlined, title: 'Staff & school members',
+                    subtitle: 'Invite staff, review roles and manage school membership',
+                    onTap: _openSchoolSection(widget.onViewMembers)),
+                FilledButton.icon(onPressed: widget.onManage,
                     icon: const Icon(Icons.dashboard_customize_outlined),
-                    label: const Text('Manage school workspace')),
+                    label: const Text('Manage School Workspace')),
               ],
             ],
           ],

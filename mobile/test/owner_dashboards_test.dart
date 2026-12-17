@@ -28,10 +28,18 @@ void main() {
           ]
         };
       }
-      if (path.contains('/students')) return {'total': 6};
-      if (path.contains('/attendance')) return {'total': 12};
-      if (path.contains('/members')) return {'total': 3};
-      if (path.contains('/fee-balances')) return {'total': 6};
+      if (path.contains('/dashboard-summary')) {
+        return {
+          'summary': {
+            'activeStudents': 6,
+            'admissionsThisMonth': 2,
+            'members': 3,
+            'staff': 2,
+            'attendance': {'present': 8, 'absent': 1, 'late': 2, 'excused': 1, 'total': 12},
+            'fees': {'charged': 120000, 'paid': 75000, 'outstanding': 45000, 'overpaid': 0, 'charges': 6},
+          }
+        };
+      }
       return {};
     }
 
@@ -46,20 +54,11 @@ void main() {
 
     expect(find.text('School owner dashboard'), findsOneWidget);
     expect(find.text('Lakeview Community School'), findsOneWidget);
-    expect(find.text('Students'), findsOneWidget);
-    expect(find.text('Attendance records'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('School operations'), 400,
-        scrollable: find.byType(Scrollable).first);
-    expect(find.text('School operations'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Students & admissions'), 400,
-        scrollable: find.byType(Scrollable).first);
-    expect(find.text('Students & admissions'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Fees & balances'), 400,
-        scrollable: find.byType(Scrollable).first);
-    expect(find.text('Fees & balances'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Manage school workspace'), 400,
-        scrollable: find.byType(Scrollable).first);
-    expect(find.text('Manage school workspace'), findsOneWidget);
+    expect(find.text('Active students'), findsOneWidget);
+    expect(find.text('Admissions this month'), findsOneWidget);
+    expect(find.text('Attendance today'), findsOneWidget);
+    expect(find.text('School control centre'), findsOneWidget);
+    expect(find.byTooltip('Share school profile'), findsOneWidget);
   });
 
   testWidgets('school owner has a direct pupil receipts workspace action',
@@ -84,10 +83,11 @@ void main() {
         return {
           'billing': {'locked': false, 'status': 'ACTIVE'}
         };
-      if (path.contains('/students') ||
-          path.contains('/attendance') ||
-          path.contains('/members') ||
-          path.contains('/fee-balances')) return {'total': 1};
+      if (path.contains('/dashboard-summary')) return {'summary': {
+        'activeStudents': 1, 'admissionsThisMonth': 0, 'members': 1, 'staff': 1,
+        'attendance': {'present': 1, 'absent': 0, 'late': 0, 'excused': 0, 'total': 1},
+        'fees': {'charged': 1000, 'paid': 0, 'outstanding': 1000, 'overpaid': 0, 'charges': 1},
+      }};
       return {};
     }
 
@@ -282,11 +282,12 @@ void main() {
           ]
         };
       }
-      if (path.contains('/students'))
-        return {'total': path.contains('school-2') ? 22 : 11};
-      if (path.contains('/attendance')) return {'total': 1};
-      if (path.contains('/members')) return {'total': 1};
-      if (path.contains('/fee-balances')) return {'total': 1};
+      if (path.contains('/dashboard-summary')) return {'summary': {
+        'activeStudents': path.contains('school-2') ? 22 : 11,
+        'admissionsThisMonth': 0, 'members': 1, 'staff': 1,
+        'attendance': {'present': 1, 'absent': 0, 'late': 0, 'excused': 0, 'total': 1},
+        'fees': {'charged': 1000, 'paid': 0, 'outstanding': 1000, 'overpaid': 0, 'charges': 1},
+      }};
       return {};
     }
 
@@ -582,7 +583,11 @@ void main() {
           }
         };
       }
-      if (path.contains('/students')) return {'total': 4};
+      if (path.contains('/dashboard-summary')) return {'summary': {
+        'activeStudents': 4, 'admissionsThisMonth': 1, 'members': 2, 'staff': 1,
+        'attendance': {'present': 3, 'absent': 1, 'late': 0, 'excused': 0, 'total': 4},
+        'fees': {'charged': 0, 'paid': 0, 'outstanding': 0, 'overpaid': 0, 'charges': 0},
+      }};
       return {'total': 0};
     }
 
@@ -602,8 +607,8 @@ void main() {
     expect(paymentInitiationCalls, 0);
     expect(find.byType(TextField), findsNothing);
 
-    expect(find.text('School overview'), findsOneWidget);
-    expect(find.text('Students'), findsOneWidget);
+    expect(find.text('School control centre'), findsOneWidget);
+    expect(find.text('Active students'), findsOneWidget);
     expect(find.text('School workspace billing'), findsOneWidget);
   });
 

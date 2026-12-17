@@ -82,3 +82,28 @@ export function calculateSchoolFeeBalance({chargeAmount, payments = [], credits 
     status: balance === 0 ? 'PAID' : confirmedPaid > 0 ? 'PARTIALLY_PAID' : 'UNPAID',
   };
 }
+
+
+/** Summarize issued school charges and matched payments. Pending/failed records never reduce balances. */
+export function summarizeSchoolFeeLedger(charges = [], payments = []) {
+  const paidByPeriod = new Map();
+  for (const payment of payments) {
+    if (payment?.status !== 'CONFIRMED') continue;
+    if (!payment.studentId || !Number.isSafeInteger(payment.amount) || payment.amount < 0) {
+      throw new TypeError('Confirmed school payments require a student and whole-KSh amount');
+    }
+    const key = [String(payment.studentId), String(payment.academicYear || ''), String(payment.term || '')].join('|');
+    paidByPeriod.set(key, [...(paidByPeriod.get(key) || []), payment]);
+  }
+  let charged = 0, paid = 0, outstanding = 0, overpaid = 0;
+  for (const charge of charges) {
+    const key = [String(charge.studentId), String(charge.academicYear || ''), String(charge.term || '')].join('|');
+    const balance = calculateSchoolFeeBalance({chargeAmount: charge.totalAmount, credits: charge.credits || 0, payments: paidByPeriod.get(key) || []});
+    charged += Math.max(0, balance.chargeAmount - balance.credits);
+    paid += balance.confirmedPaid;
+    outstanding += balance.balance;
+    overpaid += balance.overpayment;
+    if (![charged, paid, outstanding, overpaid].every(Number.isSafeInteger)) throw new RangeError('School fee ledger total exceeds the safe whole-KSh range');
+  }
+  return {charged, paid, outstanding, overpaid, charges: charges.length};
+}

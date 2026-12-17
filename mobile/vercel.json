@@ -1,8 +1,6 @@
 {
   "rewrites": [
-    {
-      "source": "/store/:slug",
-      "destination": "/"
-    }
+    { "source": "/store/:slug", "destination": "/" },
+    { "source": "/school/:code", "destination": "/" }
   ]
 }

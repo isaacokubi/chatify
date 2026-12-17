@@ -3004,6 +3004,11 @@ class ChatifyApp extends StatelessWidget {
                 pathSegments[1].trim().isNotEmpty) {
               return StorefrontPage(slug: pathSegments[1]);
             }
+            if (pathSegments.length == 2 &&
+                pathSegments.first == 'school' &&
+                pathSegments[1].trim().isNotEmpty) {
+              return SchoolPublicPage(code: pathSegments[1]);
+            }
             if (!appState.ready) {
               return const Scaffold(
                 body: Center(child: CircularProgressIndicator()),
@@ -5736,8 +5741,9 @@ String? _conversationGroupImage(dynamic conversation) {
 
 /// School workspace UI for administrators, parents and staff.
 class SchoolWorkspacePage extends StatefulWidget {
-  const SchoolWorkspacePage({super.key, this.initialSection = 0});
+  const SchoolWorkspacePage({super.key, this.initialSection = 0, this.initialSchoolId});
   final int initialSection;
+  final String? initialSchoolId;
   @override
   State<SchoolWorkspacePage> createState() => _SchoolWorkspacePageState();
 }
@@ -5757,6 +5763,10 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       attendance = [],
       assessments = [],
       schoolVerificationRequests = [];
+  List<Map<String, dynamic>> schoolDirectoryResults = [];
+  bool schoolDirectoryLoading = false;
+  bool schoolDirectoryHasSearched = false;
+  final TextEditingController schoolDirectoryQuery = TextEditingController();
   Map<String, dynamic> feePaymentOptions = {};
   String receiptStampDataUrl = '';
   String feeStudentName = '';
@@ -5922,6 +5932,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       c.dispose();
     }
     schoolSearchController.dispose();
+    schoolDirectoryQuery.dispose();
     super.dispose();
   }
 
@@ -5942,8 +5953,12 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       } catch (_) {
         // Existing school access remains usable if verification-request listing is unavailable.
       }
-      if (schoolId == null && schools.isNotEmpty)
-        _selectSchool(Map<String, dynamic>.from(schools.first));
+      if (schoolId == null && schools.isNotEmpty) {
+        final preferred = schools.where((school) =>
+            school is Map && school['id']?.toString() == widget.initialSchoolId).toList();
+        _selectSchool(Map<String, dynamic>.from(
+            preferred.isNotEmpty ? preferred.first : schools.first));
+      }
       if (mounted) setState(() {});
     } catch (e) {
       error = friendlyErrorMessage(e);
@@ -6815,6 +6830,29 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       setState(() => scheduleSchoolEvent = false);
       await loadSection();
     });
+  }
+
+  Future<void> searchSchoolDirectory() async {
+    final query = schoolDirectoryQuery.text.trim();
+    if (query.length < 2) {
+      setState(() { schoolDirectoryResults = []; error = 'Enter at least two letters to search verified schools.'; });
+      return;
+    }
+    setState(() { schoolDirectoryLoading = true; schoolDirectoryHasSearched = true; schoolDirectoryResults = []; });
+    try {
+      final result = await app.api.call('GET',
+        '/api/schools/directory?q=${Uri.encodeQueryComponent(query)}');
+      if (!mounted) return;
+      setState(() {
+        schoolDirectoryResults = List<Map<String, dynamic>>.from(
+          (result['schools'] as List? ?? const []).whereType<Map>()
+            .map((s) => Map<String, dynamic>.from(s)));
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = friendlyErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => schoolDirectoryLoading = false);
+    }
   }
 
   Future<void> joinSchool() async {
@@ -7946,10 +7984,52 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Join a school workspace',
+                          const Text('Find your school',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          const Text('Search verified schools by name. Finding a school does not grant access; membership still requires an invitation.'),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: schoolDirectoryQuery,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) => searchSchoolDirectory(),
+                            decoration: InputDecoration(
+                              labelText: 'Search school name',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: IconButton(
+                                tooltip: 'Search schools',
+                                onPressed: schoolDirectoryLoading ? null : searchSchoolDirectory,
+                                icon: schoolDirectoryLoading
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : const Icon(Icons.arrow_forward),
+                              ),
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                          if (schoolDirectoryResults.isNotEmpty)
+                            ...schoolDirectoryResults.map((school) => ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const CircleAvatar(child: Icon(Icons.school_outlined)),
+                              title: Text(school['name']?.toString() ?? 'School'),
+                              subtitle: Text('Code: ${school['code'] ?? ''}'),
+                              trailing: const Icon(Icons.add_link),
+                              onTap: () => setState(() {
+                                joinSchoolCode.text = school['code']?.toString() ?? '';
+                              }),
+                            )),
+                          if (schoolDirectoryHasSearched &&
+                              schoolDirectoryResults.isEmpty &&
+                              schoolDirectoryQuery.text.trim().length >= 2 &&
+                              !schoolDirectoryLoading)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Text('No verified schools found. You can still join with an invitation code below.'),
+                            ),
+                          const Divider(height: 24),
+                          const Text('Or join with an invitation code',
                               style: TextStyle(fontWeight: FontWeight.bold)),
                           const SizedBox(height: 8),
-                          field(joinSchoolCode, 'School invite code'),
+                          field(joinSchoolCode, 'School invitation code'),
                           DropdownButtonFormField<String>(
                               initialValue: memberRole,
                               decoration: const InputDecoration(
@@ -10657,6 +10737,22 @@ class _HomeState extends State<Home> {
               onViewReceipts: () =>
                   Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const SchoolWorkspacePage(initialSection: 8),
+              )),
+              onViewStudents: (schoolId) =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SchoolWorkspacePage(initialSection: 5, initialSchoolId: schoolId),
+              )),
+              onViewAttendance: (schoolId) =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SchoolWorkspacePage(initialSection: 6, initialSchoolId: schoolId),
+              )),
+              onViewFees: (schoolId) =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SchoolWorkspacePage(initialSection: 2, initialSchoolId: schoolId),
+              )),
+              onViewMembers: (schoolId) =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SchoolWorkspacePage(initialSection: 3, initialSchoolId: schoolId),
               )),
             ),
             if (isAdmin) const AdminDashboard()
@@ -16724,6 +16820,72 @@ class _StoreDirectoryPageState extends State<StoreDirectoryPage> {
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// Public read-only school profile opened from a shared school URL.
+class SchoolPublicPage extends StatefulWidget {
+  const SchoolPublicPage({super.key, required this.code});
+  final String code;
+  @override
+  State<SchoolPublicPage> createState() => _SchoolPublicPageState();
+}
+
+class _SchoolPublicPageState extends State<SchoolPublicPage> {
+  Map<String, dynamic>? school;
+  bool loading = true;
+  String? error;
+  AppState get app => context.read<AppState>();
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    try {
+      final result = await app.api.call('GET',
+        '/api/schools/public/${Uri.encodeComponent(widget.code)}');
+      if (mounted) setState(() => school = Map<String, dynamic>.from(result['school'] ?? {}));
+    } catch (e) {
+      if (mounted) setState(() => error = friendlyErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = school;
+    return Scaffold(
+      appBar: AppBar(title: const Text('School profile')),
+      body: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: ListView(padding: const EdgeInsets.all(20), shrinkWrap: true, children: [
+          const SizedBox(height: 28),
+          const Icon(Icons.school_outlined, size: 64),
+          const SizedBox(height: 16),
+          if (loading) const LinearProgressIndicator(),
+          if (error != null) ...[
+            Text(error!, textAlign: TextAlign.center),
+            OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+          ],
+          if (!loading && error == null && profile != null) ...[
+            Text(profile['name']?.toString() ?? 'School', textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 8),
+            const Text('Verified school on Chatify', textAlign: TextAlign.center),
+            const SizedBox(height: 20),
+            Card(child: ListTile(
+              leading: const Icon(Icons.confirmation_number_outlined),
+              title: const Text('School invitation code'),
+              subtitle: Text(profile['code']?.toString() ?? widget.code),
+            )),
+            const SizedBox(height: 12),
+            const Text('To access student information, fees, attendance and school messages, sign in and request membership using an invitation from the school.',
+              textAlign: TextAlign.center),
+          ],
+        ]),
+      )),
     );
   }
 }
