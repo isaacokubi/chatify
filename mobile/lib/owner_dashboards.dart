@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 typedef OwnerDashboardApiCall = Future<Map<String, dynamic>>
     Function(String method, String path, [Map<String, dynamic>? body]);
@@ -545,6 +546,273 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
                     label: const Text('Manage school workspace')),
               ],
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class _BusinessOwnerBriefingCard extends StatelessWidget {
+  const _BusinessOwnerBriefingCard({
+    required this.briefing,
+    required this.currency,
+  });
+
+  final dynamic briefing;
+  final String currency;
+
+  String _money(dynamic value) {
+    final amount = value is num ? value.toDouble() : double.tryParse('${value}') ?? 0;
+    final code = currency.trim().isEmpty ? 'KES' : currency.trim().toUpperCase();
+    return NumberFormat.currency(
+      name: code,
+      symbol: code == 'KES' ? 'KSh ' : '${code} ',
+      decimalDigits: amount == amount.roundToDouble() ? 0 : 2,
+    ).format(amount);
+  }
+
+  String _date(dynamic value) {
+    final parsed = value is DateTime ? value : DateTime.tryParse('${value}');
+    if (parsed == null) return 'Date not set';
+    return DateFormat('EEE, d MMM · h:mm a').format(parsed.toLocal());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    if (briefing is String) {
+      final message = (briefing as String).trim();
+      if (message.isEmpty) return const SizedBox.shrink();
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Icon(Icons.auto_awesome_outlined, color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Owner briefing',
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800)),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              Text(message, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
+            ],
+          ),
+        ),
+      );
+    }
+    if (briefing is! Map) return const SizedBox.shrink();
+
+    final data = Map<String, dynamic>.from(briefing as Map);
+    final overdue = _count(data['overdueTasks']);
+    final dueSoon = _count(data['tasksDueWithin24Hours']);
+    final outstanding = _count(data['outstandingDocuments']);
+    final unresolved = _count(data['unresolvedCases']);
+    final amount = data['outstandingAmount'] is num
+        ? (data['outstandingAmount'] as num).toDouble()
+        : double.tryParse('${data['outstandingAmount']}') ?? 0;
+    final actions = (data['nextActions'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .take(5)
+        .toList();
+    final generatedAt = data['generatedAt'];
+    final hasUrgentWork = overdue > 0 || dueSoon > 0;
+    final summary = overdue > 0
+        ? 'You have ${overdue} overdue ${overdue == 1 ? 'task' : 'tasks'} that need attention.'
+        : dueSoon > 0
+            ? '${dueSoon} ${dueSoon == 1 ? 'task is' : 'tasks are'} due within the next 24 hours.'
+            : outstanding > 0
+                ? '${outstanding} ${outstanding == 1 ? 'document is' : 'documents are'} awaiting payment or a response.'
+                : unresolved > 0
+                    ? '${unresolved} open support ${unresolved == 1 ? 'case needs' : 'cases need'} follow-up.'
+                    : 'Your business is up to date. There are no urgent tasks to action.';
+
+    Widget stat(String label, int value, IconData icon, Color tint) {
+      return Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: tint.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: tint.withOpacity(0.18)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: tint),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${value}',
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800)),
+                  Text(label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall
+                          ?.copyWith(color: colors.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.auto_awesome_outlined,
+                      color: colors.onPrimaryContainer),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Owner briefing',
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800)),
+                      Text(
+                        generatedAt == null
+                            ? 'Business activity at a glance'
+                            : 'Updated ${_date(generatedAt)}',
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                if (hasUrgentWork)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: colors.errorContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text('Needs attention',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onErrorContainer,
+                          fontWeight: FontWeight.w700,
+                        )),
+                  )
+                else
+                  Icon(Icons.check_circle_outline, color: colors.primary),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(summary,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                )),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = (constraints.maxWidth - 8) / 2;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    SizedBox(width: width, child: stat('Overdue tasks', overdue, Icons.warning_amber_rounded, colors.error)),
+                    SizedBox(width: width, child: stat('Due in 24 hours', dueSoon, Icons.schedule_outlined, colors.tertiary)),
+                    SizedBox(width: width, child: stat('Outstanding documents', outstanding, Icons.description_outlined, colors.primary)),
+                    SizedBox(width: width, child: stat('Open support cases', unresolved, Icons.support_agent_outlined, colors.secondary)),
+                  ],
+                );
+              },
+            ),
+            if (amount > 0) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest.withOpacity(0.45),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.account_balance_wallet_outlined, color: colors.primary),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('Outstanding amount', style: theme.textTheme.bodyMedium)),
+                    Text(_money(amount), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Text('Next actions', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            if (actions.isEmpty)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.check_circle_outline, size: 18, color: colors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('No scheduled tasks require immediate attention.',
+                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4)),
+                  ),
+                ],
+              )
+            else
+              ...actions.map((action) {
+                final title = action['title']?.toString().trim();
+                final dueAt = DateTime.tryParse('${action['dueAt'] ?? ''}');
+                final isOverdue = dueAt != null && dueAt.isBefore(DateTime.now());
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        isOverdue ? Icons.error_outline : Icons.event_outlined,
+                        size: 19,
+                        color: isOverdue ? colors.error : colors.primary,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title == null || title.isEmpty ? 'Untitled task' : title,
+                                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                            Text(
+                              '${isOverdue ? 'Overdue · ' : 'Due · '}${_date(action['dueAt'])}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: isOverdue ? colors.error : colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
           ],
         ),
       ),
@@ -1238,14 +1506,12 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                   );
                 }),
                 const _OwnerSectionHeading('Operational focus'),
-                if ((_metrics['briefing']?.toString().trim().isNotEmpty ??
-                    false))
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.assignment_outlined),
-                      title: const Text('Owner briefing'),
-                      subtitle: Text(_metrics['briefing'].toString()),
-                    ),
+                if (_metrics['briefing'] is Map ||
+                    (_metrics['briefing'] is String &&
+                        (_metrics['briefing'] as String).trim().isNotEmpty))
+                  _BusinessOwnerBriefingCard(
+                    briefing: _metrics['briefing'],
+                    currency: organization?['currency']?.toString() ?? 'KES',
                   ),
                 if ((_metrics['lowStockItems'] as List? ?? const []).isNotEmpty)
                   Card(
