@@ -15985,7 +15985,6 @@ class _ProfileState extends State<Profile> {
             ? Icons.dark_mode_outlined
             : Icons.light_mode_outlined),
         title: const Text('Dark mode'),
-        subtitle: const Text('Use a darker, low-glare appearance'),
       ),
       Card(
         key: const ValueKey('profile-encryption-card'),
@@ -16001,7 +16000,6 @@ class _ProfileState extends State<Profile> {
                 const Expanded(child: Text('Encryption & key recovery', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
               ]),
               const SizedBox(height: 8),
-              const Text('Encryption keys and device transfer.'),
               const SizedBox(height: 10),
               SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: exportEncryptionKey, icon: const Icon(Icons.ios_share), label: const Text('Transfer key from this device'))),
               SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: importEncryptionKey, icon: const Icon(Icons.key), label: const Text('Restore key on this device'))),
@@ -16019,8 +16017,6 @@ class _ProfileState extends State<Profile> {
       const Text('Default M-Pesa number',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 6),
-      const Text(
-          'Set this for your existing account. Chatify will prefill it when you send or receive payment requests. You can still change either number on an individual request.'),
       const SizedBox(height: 10),
       TextField(
           controller: phone,
@@ -16028,14 +16024,6 @@ class _ProfileState extends State<Profile> {
           decoration: InputDecoration(
               labelText: 'M-Pesa phone number',
               hintText: '0712345678 or 254712345678',
-              helperText: (context
-                          .watch<AppState>()
-                          .user?['phone']
-                          ?.toString()
-                          .isNotEmpty ??
-                      false)
-                  ? 'Saved default: ${context.watch<AppState>().user?['phone']}'
-                  : 'No default saved yet — add your number below.',
               border: const OutlineInputBorder())),
       const SizedBox(height: 8),
       OutlinedButton.icon(
