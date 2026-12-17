@@ -821,6 +821,201 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
   }
 }
 
+
+typedef _BusinessProfileSave = Future<void> Function(
+  Map<String, dynamic> payload,
+);
+
+class _BusinessProfileEditDialog extends StatefulWidget {
+  const _BusinessProfileEditDialog({
+    required this.organization,
+    required this.onSave,
+  });
+
+  final Map<String, dynamic> organization;
+  final _BusinessProfileSave onSave;
+
+  @override
+  State<_BusinessProfileEditDialog> createState() =>
+      _BusinessProfileEditDialogState();
+}
+
+class _BusinessProfileEditDialogState
+    extends State<_BusinessProfileEditDialog> {
+  static const _industries = <String>[
+    'retail',
+    'wholesale',
+    'consulting',
+    'tourism',
+    'hospitality',
+    'logistics',
+    'construction',
+    'salon',
+    'education',
+    'agriculture',
+    'real_estate',
+    'health_admin',
+    'legal',
+    'automotive',
+    'events',
+    'other',
+  ];
+
+  late final Map<String, TextEditingController> _fields;
+  late String _industry;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final organization = widget.organization;
+    _fields = {
+      'name': TextEditingController(text: '${organization['name'] ?? ''}'),
+      'description': TextEditingController(
+          text: '${organization['description'] ?? ''}'),
+      'email': TextEditingController(text: '${organization['email'] ?? ''}'),
+      'phone': TextEditingController(text: '${organization['phone'] ?? ''}'),
+      'website':
+          TextEditingController(text: '${organization['website'] ?? ''}'),
+      'country':
+          TextEditingController(text: '${organization['country'] ?? ''}'),
+      'currency': TextEditingController(
+          text: '${organization['currency'] ?? 'KES'}'),
+      'timezone': TextEditingController(
+          text: '${organization['timezone'] ?? 'Africa/Nairobi'}'),
+    };
+    _industry = '${organization['industry'] ?? 'other'}';
+    if (!_industries.contains(_industry)) _industry = 'other';
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _fields.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _fields['name']!.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Business name is required.')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    final payload = <String, dynamic>{
+      for (final key in _fields.keys) key: _fields[key]!.text.trim(),
+      'industry': _industry,
+    };
+    try {
+      await widget.onSave(payload);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Profile update failed: ${_ownerFriendlyError(error)}',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit business profile'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _fields['name'],
+                decoration: const InputDecoration(
+                  labelText: 'Business name *',
+                ),
+              ),
+              TextField(
+                controller: _fields['description'],
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Description'),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: _industry,
+                decoration: const InputDecoration(labelText: 'Industry'),
+                items: _industries
+                    .map((value) => DropdownMenuItem(
+                          value: value,
+                          child: Text(value.replaceAll('_', ' ')),
+                        ))
+                    .toList(),
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() => _industry = value);
+                        }
+                      },
+              ),
+              TextField(
+                controller: _fields['email'],
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              TextField(
+                controller: _fields['phone'],
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone'),
+              ),
+              TextField(
+                controller: _fields['website'],
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(labelText: 'Website'),
+              ),
+              TextField(
+                controller: _fields['country'],
+                decoration: const InputDecoration(labelText: 'Country'),
+              ),
+              TextField(
+                controller: _fields['currency'],
+                decoration: const InputDecoration(labelText: 'Currency'),
+              ),
+              TextField(
+                controller: _fields['timezone'],
+                decoration: const InputDecoration(labelText: 'Timezone'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton.icon(
+          onPressed: _saving ? null : _save,
+          icon: _saving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save_outlined),
+          label: Text(_saving ? 'Saving…' : 'Save profile'),
+        ),
+      ],
+    );
+  }
+}
+
 class BusinessOwnerDashboard extends StatefulWidget {
   const BusinessOwnerDashboard({
     super.key,
@@ -948,205 +1143,45 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
     final organization = _organization;
     if (organization == null || _loading) return;
 
-    final fields = <String, TextEditingController>{
-      'name': TextEditingController(text: '${organization['name'] ?? ''}'),
-      'description':
-          TextEditingController(text: '${organization['description'] ?? ''}'),
-      'email': TextEditingController(text: '${organization['email'] ?? ''}'),
-      'phone': TextEditingController(text: '${organization['phone'] ?? ''}'),
-      'website':
-          TextEditingController(text: '${organization['website'] ?? ''}'),
-      'country':
-          TextEditingController(text: '${organization['country'] ?? ''}'),
-      'currency':
-          TextEditingController(text: '${organization['currency'] ?? 'KES'}'),
-      'timezone': TextEditingController(
-          text: '${organization['timezone'] ?? 'Africa/Nairobi'}'),
-    };
-
-    const industries = <String>[
-      'retail',
-      'wholesale',
-      'consulting',
-      'tourism',
-      'hospitality',
-      'logistics',
-      'construction',
-      'salon',
-      'education',
-      'agriculture',
-      'real_estate',
-      'health_admin',
-      'legal',
-      'automotive',
-      'events',
-      'other',
-    ];
-    var industry = '${organization['industry'] ?? 'other'}';
-    if (!industries.contains(industry)) industry = 'other';
-    var saving = false;
-
-    try {
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Edit business profile'),
-            content: SizedBox(
-              width: 480,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: fields['name'],
-                      decoration: const InputDecoration(
-                        labelText: 'Business name *',
-                      ),
-                    ),
-                    TextField(
-                      controller: fields['description'],
-                      maxLines: 3,
-                      decoration:
-                          const InputDecoration(labelText: 'Description'),
-                    ),
-                    DropdownButtonFormField<String>(
-                      initialValue: industry,
-                      decoration: const InputDecoration(labelText: 'Industry'),
-                      items: industries
-                          .map((value) => DropdownMenuItem(
-                                value: value,
-                                child: Text(value.replaceAll('_', ' ')),
-                              ))
-                          .toList(),
-                      onChanged: saving
-                          ? null
-                          : (value) {
-                              if (value != null) {
-                                setDialogState(() => industry = value);
-                              }
-                            },
-                    ),
-                    TextField(
-                      controller: fields['email'],
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                    ),
-                    TextField(
-                      controller: fields['phone'],
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Phone'),
-                    ),
-                    TextField(
-                      controller: fields['website'],
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(labelText: 'Website'),
-                    ),
-                    TextField(
-                      controller: fields['country'],
-                      decoration: const InputDecoration(labelText: 'Country'),
-                    ),
-                    TextField(
-                      controller: fields['currency'],
-                      decoration: const InputDecoration(labelText: 'Currency'),
-                    ),
-                    TextField(
-                      controller: fields['timezone'],
-                      decoration: const InputDecoration(labelText: 'Timezone'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: saving
-                    ? null
-                    : () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton.icon(
-                onPressed: saving
-                    ? null
-                    : () async {
-                        final name = fields['name']!.text.trim();
-                        if (name.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text('Business name is required.')),
-                          );
-                          return;
-                        }
-                        setDialogState(() => saving = true);
-                        try {
-                          final id =
-                              Uri.encodeComponent(_idOf(organization['_id']));
-                          final payload = <String, dynamic>{
-                            for (final key in fields.keys)
-                              key: fields[key]!.text.trim(),
-                            'industry': industry,
-                          };
-                          final response = await widget.apiCall(
-                            'PATCH',
-                            '/api/business/organizations/$id',
-                            payload,
-                          );
-                          if (!mounted || !dialogContext.mounted) return;
-                          final updated = response['organization'] is Map
-                              ? Map<String, dynamic>.from(
-                                  response['organization'])
-                              : <String, dynamic>{};
-                          setState(() {
-                            _organization = {
-                              ...organization,
-                              ...payload,
-                              ...updated,
-                            };
-                            _owned = _owned.map((org) {
-                              if (_idOf(org['_id']) !=
-                                  _idOf(organization['_id'])) {
-                                return org;
-                              }
-                              return {
-                                ...org,
-                                ...payload,
-                                ...updated,
-                              };
-                            }).toList();
-                          });
-                          Navigator.of(dialogContext).pop(true);
-                        } catch (error) {
-                          if (dialogContext.mounted) {
-                            setDialogState(() => saving = false);
-                            ScaffoldMessenger.of(dialogContext).showSnackBar(
-                              SnackBar(
-                                content: Text('Profile update failed: ${_ownerFriendlyError(error)}'),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                icon: saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.save_outlined),
-                label: Text(saving ? 'Saving…' : 'Save profile'),
-              ),
-            ],
-          ),
-        ),
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => _BusinessProfileEditDialog(
+        organization: organization,
+        onSave: (payload) async {
+          final id = Uri.encodeComponent(_idOf(organization['_id']));
+          final response = await widget.apiCall(
+            'PATCH',
+            '/api/business/organizations/$id',
+            payload,
+          );
+          final updated = response['organization'] is Map
+              ? Map<String, dynamic>.from(response['organization'])
+              : <String, dynamic>{};
+          if (!mounted) return;
+          setState(() {
+            _organization = {
+              ...organization,
+              ...payload,
+              ...updated,
+            };
+            _owned = _owned.map((org) {
+              if (_idOf(org['_id']) != _idOf(organization['_id'])) {
+                return org;
+              }
+              return {
+                ...org,
+                ...payload,
+                ...updated,
+              };
+            }).toList();
+          });
+        },
+      ),
+    );
+    if (result == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Business profile updated.')),
       );
-      if (result == true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Business profile updated.')),
-        );
-      }
-    } finally {
-      for (final controller in fields.values) {
-        controller.dispose();
-      }
     }
   }
 
