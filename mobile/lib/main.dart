@@ -1328,7 +1328,7 @@ Uint8List _buildSchoolFeeReceiptPdf(Map<String, dynamic> payment) {
 
 String friendlyErrorMessage(Object error, {String fallback = 'Something went wrong. Please try again.'}) {
   final raw = error is ApiException ? error.message : error.toString();
-  final message = raw.replaceFirst(RegExp(r'^(Exception|StateError):\\s*'), '').trim();
+  final message = raw.replaceFirst(RegExp(r'^(Exception|StateError):\s*'), '').trim();
   final lower = message.toLowerCase();
   final offline = error is TimeoutException ||
       lower.contains('socketexception') ||
@@ -5428,10 +5428,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         style: theme.textTheme.titleLarge?.copyWith(
                             color: Colors.white, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text(
-                        'Communication, business activity, accounts and payment operations.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: .9))),
                     if (refreshedAt != null) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -5497,9 +5493,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 style: theme.textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text(
-                'Live counts from Chatify records. “Active” means an enabled account, not an online presence.',
-                style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
             GridView.count(
               crossAxisCount: screenWidth > 1100
