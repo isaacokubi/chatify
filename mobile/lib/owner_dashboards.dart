@@ -12,7 +12,7 @@ T? _firstOrNull<T>(Iterable<T> values) {
 }
 String _ownerFriendlyError(Object error) {
   final message = error.toString().toLowerCase();
-  if (message.contains('socketexception') || message.contains('clientexception') || message.contains('failed host lookup') || message.contains('connection refused') || message.contains('network is unreachable') || message.contains('no route to host') || message.contains('connection aborted') || message.contains('timeout') || message.contains('timed out') || message.contains('408') || message.contains('handshakeexception')) {
+  if (message.contains('socketexception') || message.contains('clientexception') || message.contains('failed host lookup') || message.contains('connection refused') || message.contains('network is unreachable') || message.contains('no route to host') || message.contains('connection aborted') || message.contains('timeout') || message.contains('timed out') || message.contains('408') || message.contains('handshakeexception') || message.contains('failed to fetch') || message.contains('connectionerror') || message.contains('networkerror') || message.contains('connection lost') || message.contains('connection terminated') || message.contains('no internet') || message.contains('timed out')) {
     return 'Connect to the internet or Wi-Fi to continue.';
   }
   if (message.contains('401')) return 'Your session has expired. Please sign in again.';
@@ -671,8 +671,6 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                 );
               }),
               const _OwnerSectionHeading('Operational focus'),
-              if ((_metrics['briefing'] ?? '').toString().trim().isNotEmpty)
-                Card(child: ListTile(leading: const Icon(Icons.auto_awesome_outlined), title: const Text('Owner briefing'), subtitle: Text(_metrics['briefing'].toString()))),
               if ((_metrics['lowStockItems'] as List? ?? const []).isNotEmpty)
                 Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [const Icon(Icons.inventory_2_outlined), const SizedBox(width: 8), Expanded(child: Text('Low-stock watchlist', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))), Text('${(_metrics['lowStockItems'] as List).length}', style: Theme.of(context).textTheme.titleMedium)]),
