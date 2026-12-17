@@ -139,6 +139,7 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
     staffDesignation: { type: String, trim: true, maxlength: 80, default: '' },
     studentNames: { type: [String], default: [] },
     active: { type: Boolean, default: true },
+    membershipStatus: { type: String, enum: ['PENDING','ACTIVE','DEACTIVATED'], default: 'ACTIVE', index: true },
   }, { timestamps: true }));
   Membership.schema.index({ schoolId: 1, userId: 1 }, { unique: true });
   // A workspace is not created until a platform reviewer verifies that the school is real.
@@ -260,6 +261,7 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
     structureVersion: { type: Number, required: true },
     issuedBy: { type: O, required: true },
     issuedAt: { type: Date, default: Date.now },
+    dueAt: { type: Date, default: () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
   }, { timestamps: true }));
   SchoolStudentCharge.schema.index({ schoolId: 1, studentId: 1, academicYear: 1, term: 1 }, { unique: true });
   SchoolStudentCharge.schema.index({ schoolId: 1, className: 1, academicYear: 1, term: 1 });
@@ -286,6 +288,26 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
     transferredOutBy: { type: O, ref: 'User' },
   }, { timestamps: true }));
   SchoolStudent.schema.index({ schoolId: 1, admissionNumber: 1 }, { unique: true });
+  const SchoolAdmission = model('SchoolAdmission', new mongoose.Schema({
+    schoolId: { type: O, required: true, index: true },
+    applicantId: { type: O, ref: 'User', required: true, index: true },
+    studentName: { type: String, required: true, trim: true, maxlength: 120 },
+    requestedClass: { type: String, required: true, trim: true, maxlength: 80 },
+    dateOfBirth: { type: Date },
+    guardianName: { type: String, required: true, trim: true, maxlength: 120 },
+    guardianPhone: { type: String, required: true, trim: true, maxlength: 30 },
+    guardianEmail: { type: String, required: true, trim: true, lowercase: true, maxlength: 180 },
+    notes: { type: String, trim: true, maxlength: 1000 },
+    followUpAt: Date,
+    followUpNote: { type: String, trim: true, maxlength: 500 },
+    status: { type: String, enum: ['PENDING','APPROVED','REJECTED'], default: 'PENDING', index: true },
+    reviewedBy: { type: O, ref: 'User' },
+    reviewedAt: Date,
+    studentId: { type: O, ref: 'SchoolStudent' },
+    admissionNumber: { type: String, trim: true, uppercase: true, maxlength: 40 },
+  }, { timestamps: true }));
+  SchoolAdmission.schema.index({ schoolId: 1, applicantId: 1, status: 1 });
+
 
   async function deliverSchoolReceipt(paymentId) {
     const payment = await FeePayment.findById(paymentId).select('+receiptHtml');
@@ -365,7 +387,7 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
   SchoolAssessment.schema.index({ schoolId: 1, studentId: 1, subject: 1, assessment: 1, term: 1 }, { unique: true });
 
   function schoolStudentFilter(req) {
-    const filter = { schoolId: req.params.schoolId, active: true };
+    const filter = { schoolId: req.params.schoolId, ...(req.query.includeInactive === 'true' && req.schoolMembership.role === 'admin' ? {} : { active: true }) };
     if (req.schoolMembership.role === 'parent') {
       // Parents and staff see only pupils explicitly linked to their membership.
       // An empty list intentionally matches no student records.
@@ -447,6 +469,134 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
         attendance.total += row.count;
       }
       return res.json({ summary: { activeStudents, admissionsThisMonth, members, staff, attendance, fees, generatedAt: new Date().toISOString() } });
+    } catch (error) { return next(error); }
+  });
+
+  // Owner-only school operations feed. Every query is scoped to the authenticated owner's school.
+  app.get('/api/schools/:schoolId/operations', auth, requireRole('admin'), async (req, res, next) => {
+    try {
+      const schoolId = req.params.schoolId;
+      const start = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+      const [school, students, charges, confirmedPayments, todayRows, pendingMembers, recentStudents, recentPayments, pendingAdmissions] = await Promise.all([
+        School.findOne({ _id: schoolId, createdBy: req.user._id }).select('name code classNames officialPhone').lean(),
+        SchoolStudent.find({ schoolId, active: true }).select('admissionNumber fullName className guardianName guardianPhone guardianEmail').lean(),
+        SchoolStudentCharge.find({ schoolId }).select('studentId studentName admissionNumber className academicYear term totalAmount credits issuedAt dueAt').lean(),
+        FeePayment.find({ schoolId, status: 'CONFIRMED', studentId: { $exists: true, $ne: null } }).select('studentId studentName className academicYear term amount paymentReference mpesaReceipt createdAt').lean(),
+        SchoolAttendance.find({ schoolId, date: { $gte: new Date(new Date().setHours(0,0,0,0)) } }).select('studentId className status date').lean(),
+        Membership.countDocuments({ schoolId, role: { $in: ['staff','parent'] }, $or:[{ membershipStatus:'PENDING' },{ active:false, membershipStatus:{ $exists:false } }] }),
+        SchoolStudent.find({ schoolId }).sort({ updatedAt: -1 }).limit(8).select('fullName admissionNumber className createdAt updatedAt').lean(),
+        FeePayment.find({ schoolId, status: 'CONFIRMED' }).sort({ verifiedAt: -1, updatedAt: -1 }).limit(8).select('studentName className amount paymentReference mpesaReceipt status createdAt verifiedAt').lean(),
+        SchoolAdmission.find({ schoolId, status: 'PENDING' }).sort({ createdAt: -1 }).limit(8).select('studentName requestedClass guardianName guardianPhone guardianEmail notes followUpAt followUpNote createdAt').lean(),
+      ]);
+      if (!school) return res.status(404).json({ error: 'School not found.' });
+      const todayIds = new Set(todayRows.map(row => String(row.studentId)));
+      const classNames = [...new Set([...(school.classNames || []), ...students.map(s => s.className)].map(x => String(x || '').trim()).filter(Boolean))].sort();
+      const classesMissingAttendance = classNames.filter(className => {
+        const classStudents = students.filter(student => student.className === className);
+        return classStudents.length > 0 && classStudents.some(student => !todayIds.has(String(student._id)));
+      }).map(className => ({ className, missing: students.filter(s => s.className === className && !todayIds.has(String(s._id))).length }));
+      const incompleteStudents = students.filter(s => !s.guardianName || !s.guardianPhone || !s.guardianEmail).slice(0, 20).map(s => ({
+        name: s.fullName, admissionNumber: s.admissionNumber, className: s.className,
+        missing: [!s.guardianName && 'guardian name', !s.guardianPhone && 'guardian phone', !s.guardianEmail && 'guardian email'].filter(Boolean),
+      }));
+      const paymentsByPeriod = new Map();
+      for (const payment of confirmedPayments) {
+        const key = [String(payment.studentId), String(payment.academicYear || ''), String(payment.term || '')].join('|');
+        paymentsByPeriod.set(key, (paymentsByPeriod.get(key) || 0) + Number(payment.amount || 0));
+      }
+      const balancesByStudent = new Map();
+      for (const charge of charges) {
+        const id = String(charge.studentId);
+        const periodKey = [id, String(charge.academicYear || ''), String(charge.term || '')].join('|');
+        const charged = Math.max(0, Number(charge.totalAmount || 0) - Number(charge.credits || 0));
+        const paid = paymentsByPeriod.get(periodKey) || 0;
+        const previous = balancesByStudent.get(id) || { charged: 0, paid: 0, balance: 0, overdueBalance: 0 };
+        previous.charged += charged;
+        previous.paid += Math.min(charged, paid);
+        previous.balance += Math.max(0, charged - paid);
+        const dueAt = charge.dueAt ? new Date(charge.dueAt) : new Date(new Date(charge.issuedAt || Date.now()).getTime() + 30 * 24 * 60 * 60 * 1000);
+        if (dueAt < new Date()) previous.overdueBalance += Math.max(0, charged - paid);
+        balancesByStudent.set(id, previous);
+      }
+      const studentBalances = students.map(student => {
+        const totals = balancesByStudent.get(String(student._id)) || { charged: 0, paid: 0, balance: 0 };
+        return { name: student.fullName, admissionNumber: student.admissionNumber, className: student.className, ...totals };
+      }).filter(s => s.balance > 0).sort((a,b) => b.balance-a.balance).slice(0,20);
+      const activity = [
+        ...recentStudents.map(s => ({ type: 'student', title: s.fullName, detail: s.admissionNumber + ' · ' + s.className, at: s.updatedAt || s.createdAt })),
+        ...recentPayments.map(p => ({ type: 'payment', title: 'Confirmed payment · KSh ' + Number(p.amount || 0).toLocaleString('en-KE'), detail: p.studentName + ' · ' + (p.mpesaReceipt || p.paymentReference), at: p.verifiedAt || p.createdAt })),
+      ].sort((a,b) => new Date(b.at || 0)-new Date(a.at || 0)).slice(0,12);
+      return res.json({ operations: {
+        generatedAt: new Date().toISOString(),
+        incompleteStudents, classesMissingAttendance, studentsWithBalances: studentBalances,
+        pendingMemberships: pendingMembers,
+        pendingAdmissions: pendingAdmissions.map(a => ({ id:String(a._id), studentName:a.studentName, requestedClass:a.requestedClass, guardianName:a.guardianName, guardianPhone:a.guardianPhone, guardianEmail:a.guardianEmail, notes:a.notes || '', followUpAt:a.followUpAt || null, followUpNote:a.followUpNote || '', createdAt:a.createdAt })),
+        recentPayments: recentPayments.map(p => ({ studentName: p.studentName, className: p.className || '', amount: p.amount, reference: p.mpesaReceipt || p.paymentReference, at: p.verifiedAt || p.createdAt })),
+        activity,
+        classCount: classNames.length,
+        attendanceMarked: todayRows.length,
+        attendanceExpected: students.length,
+        balanceCount: studentBalances.length,
+        balancesTotal: studentBalances.reduce((sum,s) => sum+s.balance,0),
+        overdueBalances: studentBalances.filter(s => s.overdueBalance > 0).map(s => ({ name:s.name, className:s.className, balance:s.overdueBalance })).slice(0,20),
+        monthlyCollections: [...new Set(confirmedPayments.map(p => {
+          const date = new Date(p.verifiedAt || p.createdAt);
+          return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0,7);
+        }).filter(Boolean))].sort().slice(-6).map(month => ({
+          month,
+          confirmedAmount: confirmedPayments.filter(p => new Date(p.verifiedAt || p.createdAt).toISOString().slice(0,7) === month).reduce((sum,p) => sum + Number(p.amount || 0),0),
+        })),
+        classCollections: [...new Set(charges.map(c => String(c.className || '').trim()).filter(Boolean))].map(className => {
+          const classCharges = charges.filter(c => String(c.className || '').trim() === className);
+          const charged = classCharges.reduce((sum,c) => sum + Math.max(0,Number(c.totalAmount || 0)-Number(c.credits || 0)),0);
+          const paid = confirmedPayments.filter(p => String(p.className || '').trim() === className).reduce((sum,p) => sum + Number(p.amount || 0),0);
+          return { className, charged, paid, outstanding:Math.max(0,charged-paid), collectionRate:charged > 0 ? Math.round(paid/charged*1000)/10 : 0 };
+        }).sort((a,b) => b.outstanding-a.outstanding),
+      }});
+    } catch (error) { return next(error); }
+  });
+
+  // Downloadable owner reports. Output is CSV so it opens in Excel, Sheets and Numbers.
+  app.get('/api/schools/:schoolId/reports/:reportType', auth, requireRole('admin'), async (req, res, next) => {
+    try {
+      const schoolId = req.params.schoolId;
+      const type = String(req.params.reportType || '').toLowerCase();
+      if (!['students','attendance','fees','admissions'].includes(type)) return res.status(400).json({ error: 'Unsupported school report.' });
+      const csvCell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+      let rows = [];
+      if (type === 'students') {
+        const docs = await SchoolStudent.find({ schoolId }).sort({ className: 1, fullName: 1 }).select('admissionNumber fullName className guardianName guardianPhone guardianEmail active createdAt transferredOutAt').lean();
+        rows = [['Admission number','Student','Class','Guardian','Guardian phone','Guardian email','Active','Registered','Transferred out'], ...docs.map(s => [s.admissionNumber,s.fullName,s.className,s.guardianName,s.guardianPhone,s.guardianEmail,s.active ? 'Yes':'No',s.createdAt?.toISOString?.() || '',s.transferredOutAt?.toISOString?.() || ''])];
+      } else if (type === 'admissions') {
+        const docs = await SchoolAdmission.find({ schoolId }).sort({ createdAt: -1 }).lean();
+        rows = [['Student','Requested class','Guardian','Guardian phone','Guardian email','Status','Applied','Follow-up date','Follow-up note','Admission number'], ...docs.map(a => [a.studentName,a.requestedClass,a.guardianName,a.guardianPhone,a.guardianEmail,a.status,a.createdAt?.toISOString?.() || '',a.followUpAt?.toISOString?.() || '',a.followUpNote || '',a.admissionNumber || ''])];
+      } else if (type === 'attendance') {
+        const from = new Date(Date.now() - 90 * 86400000);
+        const docs = await SchoolAttendance.find({ schoolId, date: { $gte: from } }).sort({ date: -1, className: 1 }).select('date className admissionNumber studentName status note').lean();
+        rows = [['Date','Class','Admission number','Student','Status','Note'], ...docs.map(a => [a.date?.toISOString?.() || '',a.className,a.admissionNumber,a.studentName,a.status,a.note])];
+      } else {
+        const [charges, payments] = await Promise.all([
+          SchoolStudentCharge.find({ schoolId }).select('studentId studentName admissionNumber className academicYear term totalAmount credits').lean(),
+          FeePayment.find({ schoolId, status: 'CONFIRMED' }).select('studentId studentName className academicYear term amount paymentReference mpesaReceipt status').lean(),
+        ]);
+        const totals = new Map();
+        const periodKey = (studentId, year, term) => [String(studentId), String(year || ''), String(term || '')].join('|');
+        for (const c of charges) {
+          const k = periodKey(c.studentId, c.academicYear, c.term);
+          const v = totals.get(k) || { name:c.studentName, admission:c.admissionNumber, className:c.className, year:c.academicYear, term:c.term, charged:0, paid:0 };
+          v.charged += Math.max(0, Number(c.totalAmount || 0)-Number(c.credits || 0));
+          totals.set(k,v);
+        }
+        for (const p of payments) {
+          const v = totals.get(periodKey(p.studentId, p.academicYear, p.term));
+          if (v) v.paid += Number(p.amount || 0);
+        }
+        rows = [['Student','Admission number','Class','Academic year','Term','Charged KSh','Confirmed paid KSh','Balance KSh'], ...[...totals.values()].map(v => [v.name,v.admission,v.className,v.year,v.term,v.charged,v.paid,Math.max(0,v.charged-v.paid)])];
+      }
+      const csv = rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+      res.setHeader('Content-Type','text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition','attachment; filename="school-' + type + '-report.csv"');
+      return res.json({ report: { type, filename: 'school-' + type + '-report.csv', csv: '\uFEFF' + csv } });
     } catch (error) { return next(error); }
   });
 
@@ -540,7 +690,10 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
       const query = String(req.query.q || '').trim().slice(0, 100);
       if (query.length < 2) return res.json({ schools: [] });
       const safe = query.replace(/[^a-z0-9\s'-]/gi, ' ').replace(/\s+/g, ' ').trim();
-      const schools = await School.find({ name: { $regex: safe, $options: 'i' } })
+      const approved = await SchoolVerificationRequest.find({ status: 'APPROVED', schoolId: { $exists: true, $ne: null } }).select('schoolId').lean();
+      const verifiedIds = approved.map(item => item.schoolId);
+      if (!verifiedIds.length) return res.json({ schools: [] });
+      const schools = await School.find({ _id: { $in: verifiedIds }, name: { $regex: safe, $options: 'i' } })
         .select('name code').sort({ name: 1 }).limit(20).lean();
       return res.json({ schools: schools.map(s => ({ id: String(s._id), name: s.name, code: s.code })) });
     } catch (error) { return next(error); }
@@ -550,9 +703,13 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
     try {
       const code = String(req.params.code || '').trim().toUpperCase();
       if (!/^[A-Z0-9-]{3,24}$/.test(code)) return res.status(404).json({ error: 'School not found.' });
-      const school = await School.findOne({ code }).select('name code').lean();
+      const verification = await SchoolVerificationRequest.findOne({ proposedCode: code, status: 'APPROVED' })
+        .select('schoolId county officialEmail officialPhone').sort({ reviewedAt: -1 }).lean();
+      if (!verification?.schoolId) return res.status(404).json({ error: 'School not found.' });
+      const school = await School.findOne({ _id: verification.schoolId, code }).select('name code officialPhone').lean();
       if (!school) return res.status(404).json({ error: 'School not found.' });
-      return res.json({ school: { name: school.name, code: school.code } });
+      return res.json({ school: { id:String(school._id), name: school.name, code: school.code, county: verification.county || '',
+        officialEmail: verification.officialEmail || '', officialPhone: school.officialPhone || verification.officialPhone || '' } });
     } catch (error) { return next(error); }
   });
 
@@ -606,12 +763,14 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
       if (role === 'staff' && (!school.staffInviteCode || String(req.body?.staffInviteCode || '').trim().toUpperCase() !== school.staffInviteCode)) {
         return res.status(403).json({ error: 'A separate staff invitation code is required. Request it from the school administrator.' });
       }
+      const existing = await Membership.findOne({ schoolId: school._id, userId: req.user._id });
+      if (existing?.active) return res.status(200).json({ school: { id:String(school._id), name:school.name, code:school.code }, member:{ id:String(existing._id), role:existing.role, active:true }, message:'You are already an active member of this school.' });
       const member = await Membership.findOneAndUpdate(
         { schoolId: school._id, userId: req.user._id },
-        { $set: { role, staffDesignation, studentNames, active: true } },
+        { $set: { role, staffDesignation, studentNames, active: false, membershipStatus:'PENDING' } },
         { upsert: true, new: true, runValidators: true }
       );
-      return res.status(200).json({ school: { id: String(school._id), name: school.name, code: school.code }, member: { id: String(member._id), role: member.role, staffDesignation: member.staffDesignation, studentNames: member.studentNames } });
+      return res.status(202).json({ school: { id: String(school._id), name: school.name, code: school.code }, member: { id: String(member._id), role: member.role, staffDesignation: member.staffDesignation, studentNames: member.studentNames, active:false }, message:'Membership request submitted. School administrators must approve access before school records become available.' });
     } catch (error) { return next(error); }
   });
 
@@ -625,7 +784,7 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
       if (role === 'staff' && !['Teacher','Class teacher','Subject teacher','Head teacher','Cook','Cleaner','Other staff'].includes(staffDesignation)) return res.status(400).json({ error: 'Choose a valid staff role / designation' });
       const user = await User.findOne({ email }).select('_id name email');
       if (!user) return res.status(404).json({ error: 'Create or invite the user to Chatify before adding them to this school' });
-      const member = await Membership.findOneAndUpdate({ schoolId: req.params.schoolId, userId: user._id }, { $set: { role, staffDesignation, studentNames, active: true } }, { upsert: true, new: true, runValidators: true });
+      const member = await Membership.findOneAndUpdate({ schoolId: req.params.schoolId, userId: user._id }, { $set: { role, staffDesignation, studentNames, active: true, membershipStatus:'ACTIVE' } }, { upsert: true, new: true, runValidators: true });
       return res.status(200).json({ member: { id: String(member._id), userId: String(user._id), name: user.name, email: user.email, role: member.role, staffDesignation: member.staffDesignation, studentNames: member.studentNames } });
     } catch (error) { return next(error); }
   });
@@ -634,7 +793,7 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
     try {
       const page = pageOptions(req);
       const q = String(req.query.q || '').trim().slice(0, 120);
-      const filter = { schoolId: req.params.schoolId, active: true };
+      const filter = { schoolId: req.params.schoolId, ...(req.query.includeInactive === 'true' && req.schoolMembership.role === 'admin' ? {} : { active: true }) };
       // Non-admin members must not browse the other families' directory entries.
       if (['parent', 'staff'].includes(req.schoolMembership.role)) filter.role = { $in: ['admin','staff'] };
       if (req.query.role && ['admin','staff','parent'].includes(String(req.query.role)) && req.schoolMembership.role === 'admin') {
@@ -651,7 +810,7 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
         Membership.find(filter).sort({ createdAt: -1 }).skip(page.skip).limit(page.limit).populate('userId', 'name email').lean(),
         Membership.countDocuments(filter),
       ]);
-      return res.json({ members: rows.filter(x => x.userId).map(x => ({ id: String(x._id), userId: String(x.userId._id), name: x.userId.name, email: x.userId.email, role: x.role, staffDesignation: x.staffDesignation, studentNames: x.studentNames })), total, page: page.page, limit: page.limit });
+      return res.json({ members: rows.filter(x => x.userId).map(x => ({ id: String(x._id), userId: String(x.userId._id), name: x.userId.name, email: x.userId.email, role: x.role, staffDesignation: x.staffDesignation, studentNames: x.studentNames, active:x.active, membershipStatus:x.membershipStatus || (x.active ? 'ACTIVE' : 'DEACTIVATED') })), total, page: page.page, limit: page.limit });
     } catch (error) { return next(error); }
   });
 
@@ -1010,6 +1169,89 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
   async function schoolVisibleStudents(req, page = pageOptions(req)) {
     return SchoolStudent.find(schoolStudentFilter(req)).sort({ className: 1, fullName: 1 }).skip(page.skip).limit(page.limit).lean();
   }
+
+  // Prospective families can submit an application; only the school's active admin can review it.
+  app.post('/api/schools/:schoolId/admissions', auth, async (req, res, next) => {
+    try {
+      const school = await School.findById(req.params.schoolId).select('_id').lean();
+      if (!school) return res.status(404).json({ error: 'School not found.' });
+      const studentName = String(req.body?.studentName || '').trim();
+      const requestedClass = String(req.body?.requestedClass || '').trim();
+      const guardianName = String(req.body?.guardianName || req.user?.name || '').trim();
+      const guardianPhone = String(req.body?.guardianPhone || req.user?.phone || '').trim();
+      const guardianEmail = String(req.body?.guardianEmail || req.user?.email || '').trim().toLowerCase();
+      if (!studentName || studentName.length > 120 || !requestedClass || requestedClass.length > 80 ||
+          !guardianName || !guardianPhone || !/^\S+@\S+\.\S+$/.test(guardianEmail)) {
+        return res.status(400).json({ error: 'Enter the learner name, requested class and guardian contact details.' });
+      }
+      const application = await SchoolAdmission.create({
+        schoolId: school._id, applicantId: req.user._id, studentName, requestedClass,
+        guardianName, guardianPhone, guardianEmail,
+        dateOfBirth: req.body?.dateOfBirth ? new Date(req.body.dateOfBirth) : undefined,
+        notes: String(req.body?.notes || '').trim().slice(0, 1000),
+      });
+      return res.status(201).json({ application: { id: String(application._id), status: application.status, studentName, requestedClass } });
+    } catch (error) { return next(error); }
+  });
+
+  app.get('/api/schools/:schoolId/admissions', auth, requireRole('admin'), async (req, res, next) => {
+    try {
+      const status = String(req.query.status || '').toUpperCase();
+      const filter = { schoolId: req.params.schoolId, ...( ['PENDING','APPROVED','REJECTED'].includes(status) ? { status } : {} ) };
+      const page = pageOptions(req);
+      const [applications, total] = await Promise.all([
+        SchoolAdmission.find(filter).sort({ createdAt: -1 }).skip(page.skip).limit(page.limit).populate('applicantId','name email').lean(),
+        SchoolAdmission.countDocuments(filter),
+      ]);
+      return res.json({ applications: applications.map(a => ({ ...a, id: String(a._id), applicant: a.applicantId ? { name:a.applicantId.name, email:a.applicantId.email } : null, applicantId: undefined })), total, page:page.page, limit:page.limit });
+    } catch (error) { return next(error); }
+  });
+
+  app.patch('/api/schools/:schoolId/admissions/:admissionId', auth, requireRole('admin'), async (req, res, next) => {
+    try {
+      const application = await SchoolAdmission.findOne({ _id:req.params.admissionId, schoolId:req.params.schoolId });
+      if (!application) return res.status(404).json({ error: 'Admission application not found.' });
+      const action = String(req.body?.action || '').toUpperCase();
+      const followUpNote = String(req.body?.followUpNote || '').trim().slice(0,500);
+      const followUpAt = req.body?.followUpAt ? new Date(req.body.followUpAt) : null;
+      if (action === 'FOLLOW_UP') {
+        application.followUpNote = followUpNote;
+        application.followUpAt = followUpAt;
+        await application.save();
+        return res.json({ application: { id:String(application._id), status:application.status, followUpNote:application.followUpNote, followUpAt:application.followUpAt } });
+      }
+      if (!['APPROVE','REJECT'].includes(action) || application.status !== 'PENDING') return res.status(409).json({ error: 'Only pending applications can be approved or rejected.' });
+      if (action === 'APPROVE') {
+        const admissionNumber = String(req.body?.admissionNumber || '').trim().toUpperCase();
+        if (!/^[A-Z0-9/-]{2,40}$/.test(admissionNumber)) return res.status(400).json({ error: 'Enter a valid admission number to approve this learner.' });
+        const student = await SchoolStudent.create({
+          schoolId: application.schoolId, admissionNumber, fullName: application.studentName,
+          className: application.requestedClass, guardianName: application.guardianName,
+          guardianPhone: application.guardianPhone, guardianEmail: application.guardianEmail,
+        });
+        const applicantMembership = await Membership.findOne({ schoolId: application.schoolId, userId: application.applicantId });
+        if (!applicantMembership) {
+          await Membership.create({ schoolId: application.schoolId, userId: application.applicantId, role:'parent', studentNames:[application.studentName], active:true });
+        } else if (applicantMembership.role === 'parent') {
+          applicantMembership.studentNames = [...new Set([...(applicantMembership.studentNames || []), application.studentName])];
+          applicantMembership.active = true;
+          applicantMembership.membershipStatus = 'ACTIVE';
+          await applicantMembership.save();
+        }
+        application.studentId = student._id;
+        application.admissionNumber = admissionNumber;
+        application.status = 'APPROVED';
+      } else application.status = 'REJECTED';
+      application.reviewedBy = req.user._id;
+      application.reviewedAt = new Date();
+      await application.save();
+      return res.json({ application: { id:String(application._id), status:application.status, admissionNumber:application.admissionNumber || null, studentId:application.studentId ? String(application.studentId) : null } });
+    } catch (error) {
+      if (error?.code === 11000) return res.status(409).json({ error: 'That admission number is already used at this school.' });
+      return next(error);
+    }
+  });
+
   app.get('/api/schools/:schoolId/students', auth, requireRole('admin','staff','parent'), async (req, res, next) => {
     try {
       const page = pageOptions(req), filter = schoolStudentFilter(req);
@@ -1234,9 +1476,26 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
       return res.json({ deleted: true, id: req.params.recordId });
     } catch (error) { return next(error); }
   });
+  app.patch('/api/schools/:schoolId/members/:memberId', auth, requireRole('admin'), async (req, res, next) => {
+    try {
+      const role = String(req.body?.role || '').trim();
+      const staffDesignation = String(req.body?.staffDesignation || '').trim();
+      const active = req.body?.active;
+      if (role && !['staff','parent'].includes(role)) return res.status(400).json({ error:'Only staff and parent roles can be assigned.' });
+      if (role === 'staff' && !['Teacher','Class teacher','Subject teacher','Head teacher','Cook','Cleaner','Other staff'].includes(staffDesignation)) return res.status(400).json({ error:'Choose a valid staff designation.' });
+      const update = {};
+      if (role) { update.role = role; update.staffDesignation = role === 'staff' ? staffDesignation : ''; }
+      if (typeof active === 'boolean') { update.active = active; update.membershipStatus = active ? 'ACTIVE' : 'DEACTIVATED'; }
+      if (!Object.keys(update).length) return res.status(400).json({ error:'Provide a role or active status change.' });
+      const member = await Membership.findOneAndUpdate({ _id:req.params.memberId, schoolId:req.params.schoolId, role:{ $in:['staff','parent'] } }, { $set:update }, { new:true, runValidators:true });
+      if (!member) return res.status(404).json({ error:'School member not found.' });
+      return res.json({ member:{ id:String(member._id), role:member.role, staffDesignation:member.staffDesignation, active:member.active } });
+    } catch(error) { return next(error); }
+  });
+
   app.delete('/api/schools/:schoolId/members/:memberId', auth, requireRole('admin'), async (req, res, next) => {
     try {
-      const member = await Membership.findOneAndUpdate({ _id: req.params.memberId, schoolId: req.params.schoolId, active: true }, { $set: { active: false } }, { new: true });
+      const member = await Membership.findOneAndUpdate({ _id: req.params.memberId, schoolId: req.params.schoolId, active: true }, { $set: { active: false, membershipStatus:'DEACTIVATED' } }, { new: true });
       if (!member) return res.status(404).json({ error: 'Active school member not found' });
       return res.json({ deleted: true, archived: true, id: String(member._id) });
     } catch (error) { return next(error); }
@@ -1376,6 +1635,13 @@ export function registerSchoolRoutes({ app, auth, mongoose, User, emailProvider,
   app.get('/api/schools/:schoolId/fees', auth, requireRole('admin','staff','parent'), async (req, res, next) => {
     try {
       const filter = { schoolId: req.params.schoolId };
+      const q = String(req.query.q || '').trim().slice(0,100);
+      const statusFilter = String(req.query.status || '').trim().toUpperCase();
+      if (['PENDING_STK','PENDING_VERIFICATION','CONFIRMED','FAILED','CANCELLED'].includes(statusFilter)) filter.status = statusFilter;
+      if (q) {
+        const safe = q.replace(/[.*+?^${}()|[\]\\]/g, (match) => `\\${match}`);
+        filter.$or = [{ studentName:{ $regex:safe, $options:'i' } },{ paymentReference:{ $regex:safe, $options:'i' } },{ mpesaReceipt:{ $regex:safe, $options:'i' } }];
+      }
       if (req.schoolMembership.role === 'parent') {
         const linkedNames = (req.schoolMembership.studentNames || []).map(name => String(name).trim().toLowerCase()).filter(Boolean);
         filter.$expr = { $in: [{ $toLower: '$studentName' }, linkedNames] };

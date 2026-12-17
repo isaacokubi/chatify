@@ -6313,7 +6313,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
             (results[0]['total'] as num?)?.toInt() ?? feeStructures.length;
       } else if (section == 2 || section == 8) {
         final feesResult =
-            await app.api.call('GET', '/api/schools/$id/fees$pageQuery');
+            await app.api.call('GET', '/api/schools/$id/fees$pageQuery${schoolSearchQuery.trim().isEmpty ? '' : '&q=${Uri.encodeQueryComponent(schoolSearchQuery.trim())}'}');
         Map<String, dynamic> studentResult = {};
         try {
           // The roster is useful for fee filters and parent student selection,
@@ -6389,7 +6389,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
         }
       } else if (section == 3 && role != 'parent') {
         final r =
-            await app.api.call('GET', '/api/schools/$id/members$pageQuery');
+            await app.api.call('GET', '/api/schools/$id/members?page=$recordPage&limit=$_recordPageSize&includeInactive=true');
         members = List<dynamic>.from(r['members'] ?? []);
         recordTotal = (r['total'] as num?)?.toInt() ?? 0;
       } else if (section == 5 || section == 6 || section == 7) {
@@ -6877,6 +6877,9 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       joinStaffCode.clear();
       studentNames.clear();
       await loadSchools();
+      if (joined['member'] is Map && joined['member']['active'] == false && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(joined['message']?.toString() ?? 'Membership request submitted for school approval.')));
+      }
       final joinedId =
           (joined['school'] is Map) ? joined['school']['id']?.toString() : null;
       final joinedSchool = schools
@@ -9296,7 +9299,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                         DataCell(Text((member['studentNames'] is List
                             ? (member['studentNames'] as List).join(', ')
                             : '—'))),
-                        const DataCell(Text('Active')),
+                        DataCell(Text(member['membershipStatus'] == 'PENDING' ? 'Pending approval' : (member['active'] == true ? 'Active' : 'Deactivated'))),
                         if (isAdmin)
                           DataCell(
                               Row(mainAxisSize: MainAxisSize.min, children: [
@@ -9306,6 +9309,28 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                                 icon: const Icon(Icons.edit_outlined),
                                 onPressed: () => editParentPupilInfo(member),
                               ),
+                            PopupMenuButton<String>(
+                              tooltip: 'Manage role and access',
+                              onSelected: (action) async {
+                                try {
+                                  if (action == 'deactivate' || action == 'activate') {
+                                    await app.api.call('PATCH','/api/schools/$id/members/$id',{'active':action == 'activate'});
+                                  } else if (action == 'make_staff' || action == 'make_parent') {
+                                    final role = action == 'make_staff' ? 'staff' : 'parent';
+                                    final designation = role == 'staff' ? 'Teacher' : '';
+                                    await app.api.call('PATCH','/api/schools/$id/members/$id',{'role':role,'staffDesignation':designation});
+                                  }
+                                  await loadSection();
+                                } catch(error) {
+                                  if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(friendlyErrorMessage(error))));
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                if(member['active'] == true) const PopupMenuItem(value:'deactivate',child:Text('Deactivate access')) else PopupMenuItem(value:'activate',child:Text(member['membershipStatus'] == 'PENDING' ? 'Approve membership' : 'Reactivate access')),
+                                if(member['role'] == 'parent') const PopupMenuItem(value:'make_staff',child:Text('Change role to staff')),
+                                if(member['role'] == 'staff') const PopupMenuItem(value:'make_parent',child:Text('Change role to parent')),
+                              ],
+                            ),
                             IconButton(
                               tooltip: 'Remove school member',
                               icon: const Icon(Icons.delete_outline),
@@ -16880,7 +16905,49 @@ class _SchoolPublicPageState extends State<SchoolPublicPage> {
               title: const Text('School invitation code'),
               subtitle: Text(profile['code']?.toString() ?? widget.code),
             )),
+            if ((profile['county']?.toString() ?? '').isNotEmpty)
+              Card(child: ListTile(leading: const Icon(Icons.location_on_outlined), title: const Text('County'), subtitle: Text(profile['county'].toString()))),
+            if ((profile['officialPhone']?.toString() ?? '').isNotEmpty)
+              Card(child: ListTile(leading: const Icon(Icons.phone_outlined), title: const Text('Official phone'), subtitle: Text(profile['officialPhone'].toString()), onTap: () => launchUrl(Uri.parse('tel:${Uri.encodeComponent(profile['officialPhone'].toString())}')))),
+            if ((profile['officialEmail']?.toString() ?? '').isNotEmpty)
+              Card(child: ListTile(leading: const Icon(Icons.email_outlined), title: const Text('Official email'), subtitle: Text(profile['officialEmail'].toString()), onTap: () => launchUrl(Uri.parse('mailto:${Uri.encodeComponent(profile['officialEmail'].toString())}')))),
             const SizedBox(height: 12),
+
+            if (app.user != null)
+              FilledButton.icon(
+                onPressed: () async {
+                  final name = TextEditingController();
+                  final requestedClass = TextEditingController();
+                  final phone = TextEditingController(text: app.user?['phone']?.toString() ?? '');
+                  final guardian = TextEditingController(text: app.user?['name']?.toString() ?? '');
+                  final email = TextEditingController(text: app.user?['email']?.toString() ?? '');
+                  final notes = TextEditingController();
+                  final formKey = GlobalKey<FormState>();
+                  final submitted = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+                    title: const Text('Apply for admission'),
+                    content: SizedBox(width:420, child: Form(key:formKey, child: SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+                      TextFormField(controller:name,decoration:const InputDecoration(labelText:'Learner full name'),validator:(v)=>(v??'').trim().isEmpty?'Required':null),
+                      TextFormField(controller:requestedClass,decoration:const InputDecoration(labelText:'Requested class / grade'),validator:(v)=>(v??'').trim().isEmpty?'Required':null),
+                      TextFormField(controller:guardian,decoration:const InputDecoration(labelText:'Guardian name')),
+                      TextFormField(controller:phone,decoration:const InputDecoration(labelText:'Guardian phone')),
+                      TextFormField(controller:email,decoration:const InputDecoration(labelText:'Guardian email')),
+                      TextFormField(controller:notes,maxLines:2,decoration:const InputDecoration(labelText:'Additional information')),
+                    ])))),
+                    actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialog,formKey.currentState?.validate() ?? false),child:const Text('Submit application'))],
+                  ));
+                  if (submitted == true) {
+                    try {
+                      await app.api.call('POST','/api/schools/${Uri.encodeComponent((profile['id'] ?? '').toString())}/admissions',{
+                        'studentName':name.text.trim(),'requestedClass':requestedClass.text.trim(),'guardianName':guardian.text.trim(),'guardianPhone':phone.text.trim(),'guardianEmail':email.text.trim(),'notes':notes.text.trim(),
+                      });
+                      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Admission application submitted. The school will follow up.')));
+                    } catch(error) {
+                      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(friendlyErrorMessage(error))));
+                    }
+                  }
+                  name.dispose(); requestedClass.dispose(); phone.dispose(); guardian.dispose(); email.dispose(); notes.dispose();
+                },
+                icon: const Icon(Icons.school_outlined), label: const Text('Apply for admission')),
             const Text('To access student information, fees, attendance and school messages, sign in and request membership using an invitation from the school.',
               textAlign: TextAlign.center),
           ],

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:file_saver/file_saver.dart';
+import 'dart:convert';
 
 typedef OwnerDashboardApiCall = Future<Map<String, dynamic>>
     Function(String method, String path, [Map<String, dynamic>? body]);
@@ -200,6 +202,7 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
   Map<String, dynamic>? _school;
   Map<String, int> _metrics = {};
   Map<String, dynamic> _finance = {};
+  Map<String, dynamic> _operations = {};
   Map<String, int> _attendanceToday = {};
   Map<String, dynamic> _billing = {};
   bool _billingLocked = false;
@@ -243,6 +246,7 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
             _school = null;
             _metrics = {};
             _finance = {};
+            _operations = {};
             _attendanceToday = {};
             _billing = {};
             _billingLocked = false;
@@ -270,6 +274,8 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
       }
       final summaryResult = await widget.apiCall('GET', '/api/schools/$id/dashboard-summary');
       final summary = Map<String, dynamic>.from(summaryResult['summary'] ?? {});
+      final operationsResult = await widget.apiCall('GET', '/api/schools/$id/operations');
+      final operations = Map<String, dynamic>.from(operationsResult['operations'] ?? {});
       final attendance = Map<String, dynamic>.from(summary['attendance'] ?? {});
       final finance = Map<String, dynamic>.from(summary['fees'] ?? {});
       if (!mounted) return;
@@ -292,6 +298,7 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
           'Excused': _count(attendance['excused']),
         };
         _finance = finance;
+        _operations = operations;
         _loading = false;
       });
     } catch (error) {
@@ -300,6 +307,64 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
           _error = _ownerFriendlyError(error);
           _loading = false;
         });
+    }
+  }
+
+  Future<void> _reviewAdmission(Map<String, dynamic> application, String action) async {
+    final school = _school;
+    if (school == null) return;
+    final id = Uri.encodeComponent(school['id'].toString());
+    final admissionId = Uri.encodeComponent(application['id'].toString());
+    try {
+      Map<String, dynamic> body = {'action': action};
+      if (action == 'APPROVE') {
+        final controller = TextEditingController();
+        final number = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+          title: const Text('Approve admission'),
+          content: TextField(controller: controller, decoration: const InputDecoration(labelText:'Admission number')),
+          actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialog,controller.text.trim()),child:const Text('Approve'))],
+        ));
+        if (number == null || number.isEmpty) return;
+        body['admissionNumber'] = number;
+      } else if (action == 'FOLLOW_UP') {
+        final controller = TextEditingController(text: application['followUpNote']?.toString() ?? '');
+        final note = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+          title: const Text('Admission follow-up'),
+          content: TextField(controller: controller, maxLines:3, decoration: const InputDecoration(labelText:'Follow-up note')),
+          actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialog,controller.text.trim()),child:const Text('Save'))],
+        ));
+        if (note == null) return;
+        body['followUpNote'] = note;
+        body['followUpAt'] = DateTime.now().add(const Duration(days:2)).toIso8601String();
+      }
+      await widget.apiCall('PATCH','/api/schools/$id/admissions/$admissionId',body);
+      await _load(schoolId: school['id'].toString());
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(_ownerFriendlyError(error))));
+    }
+  }
+
+  Future<void> _downloadReport(String type) async {
+    final school = _school;
+    if (school == null) return;
+    try {
+      final id = Uri.encodeComponent(school['id'].toString());
+      final result = await widget.apiCall('GET', '/api/schools/$id/reports/$type');
+      final report = Map<String, dynamic>.from(result['report'] ?? {});
+      final csv = report['csv']?.toString();
+      if (csv == null || csv.isEmpty) throw Exception('The report is empty.');
+      await FileSaver.instance.saveFile(
+        name: (report['filename']?.toString() ?? 'school-$type-report.csv').replaceAll('.csv', ''),
+        bytes: utf8.encode(csv),
+        fileExtension: 'csv',
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${type[0].toUpperCase()}${type.substring(1)} report downloaded.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_ownerFriendlyError(error))),
+      );
     }
   }
 
@@ -587,6 +652,85 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
                 const _OwnerSectionHeading('Today’s attendance'),
                 Wrap(spacing: 8, runSpacing: 8, children: _attendanceToday.entries.map((entry) =>
                   Chip(label: Text('${entry.key}: ${entry.value}'))).toList()),
+                const _OwnerSectionHeading('Needs attention'),
+                const _OwnerSectionHeading('Pending admission applications'),
+                if ((_operations['pendingAdmissions'] as List? ?? const []).isEmpty)
+                  const ListTile(leading: Icon(Icons.inbox_outlined), title: Text('No pending admission applications')),
+                ...((_operations['pendingAdmissions'] as List? ?? const []).whereType<Map>().map((raw) => Map<String,dynamic>.from(raw)).map((application) => Card(
+                  child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
+                    Text(application['studentName']?.toString() ?? 'Applicant',style:const TextStyle(fontWeight:FontWeight.bold)),
+                    Text('Requested class: ${application['requestedClass'] ?? '—'}'),
+                    Text('Guardian: ${application['guardianName'] ?? '—'} · ${application['guardianPhone'] ?? '—'}'),
+                    Text(application['guardianEmail']?.toString() ?? ''),
+                    if ((application['notes']?.toString() ?? '').isNotEmpty) Text(application['notes'].toString()),
+                    if ((application['followUpNote']?.toString() ?? '').isNotEmpty) Text('Follow-up: ${application['followUpNote']}'),
+                    Wrap(spacing:8,children:[
+                      TextButton(onPressed:()=>_reviewAdmission(application,'FOLLOW_UP'),child:const Text('Follow up')),
+                      TextButton(onPressed:()=>_reviewAdmission(application,'REJECT'),child:const Text('Reject')),
+                      FilledButton(onPressed:()=>_reviewAdmission(application,'APPROVE'),child:const Text('Approve')),
+                    ]),
+                  ])),
+                ))),
+
+                _OwnerActionTile(
+                  icon: Icons.assignment_late_outlined,
+                  title: 'Incomplete student records',
+                  subtitle: '${(_operations['incompleteStudents'] as List? ?? const []).length} pupils need guardian details',
+                  onTap: _openSchoolSection(widget.onViewStudents),
+                ),
+                _OwnerActionTile(
+                  icon: Icons.event_busy_outlined,
+                  title: 'Attendance registers to complete',
+                  subtitle: '${(_operations['classesMissingAttendance'] as List? ?? const []).length} classes have pupils without today’s register',
+                  onTap: _openSchoolSection(widget.onViewAttendance),
+                ),
+                _OwnerActionTile(
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: 'Outstanding pupil balances',
+                  subtitle: '${_count(_operations['balanceCount'])} pupils · KSh ${NumberFormat('#,##0').format(_count(_operations['balancesTotal']))}',
+                  onTap: _openSchoolSection(widget.onViewFees),
+                ),
+                _OwnerActionTile(
+                  icon: Icons.person_add_alt_1_outlined,
+                  title: 'Membership requests',
+                  subtitle: '${_count(_operations['pendingMemberships'])} inactive staff or parent memberships',
+                  onTap: _openSchoolSection(widget.onViewMembers),
+                ),
+                const _OwnerSectionHeading('Class fee collection'),
+                ...((_operations['classCollections'] as List? ?? const []).whereType<Map>().map((raw) => Map<String,dynamic>.from(raw)).map((item) => ListTile(
+                  dense:true, title:Text(item['className']?.toString() ?? 'Class'),
+                  subtitle:Text('Collected ${item['collectionRate'] ?? 0}% · KSh ${NumberFormat('#,##0').format(_count(item['paid']))} paid'),
+                  trailing:Text('KSh ${NumberFormat('#,##0').format(_count(item['outstanding']))} due'),
+                ))),
+                const _OwnerSectionHeading('Monthly confirmed collections'),
+                ...((_operations['monthlyCollections'] as List? ?? const []).whereType<Map>().map((raw) => Map<String,dynamic>.from(raw)).map((item) => ListTile(
+                  dense:true, title:Text(item['month']?.toString() ?? ''),
+                  trailing:Text('KSh ${NumberFormat('#,##0').format(_count(item['confirmedAmount']))}'),
+                ))),
+                const _OwnerSectionHeading('Overdue / outstanding balances'),
+                ...((_operations['overdueBalances'] as List? ?? const []).whereType<Map>().take(8).map((raw) => Map<String,dynamic>.from(raw)).map((item) => ListTile(
+                  dense:true, title:Text(item['name']?.toString() ?? 'Student'),
+                  subtitle:Text(item['className']?.toString() ?? ''),
+                  trailing:Text('KSh ${NumberFormat('#,##0').format(_count(item['balance']))}'),
+                ))),
+                const _OwnerSectionHeading('Recent school activity'),
+                ...((_operations['activity'] as List? ?? const [])
+                    .whereType<Map>()
+                    .map((item) => Map<String, dynamic>.from(item))
+                    .take(8)
+                    .map((item) => ListTile(
+                      dense: true,
+                      leading: Icon(item['type'] == 'payment' ? Icons.verified_outlined : Icons.school_outlined),
+                      title: Text(item['title']?.toString() ?? 'School update'),
+                      subtitle: Text(item['detail']?.toString() ?? ''),
+                    ))),
+                const _OwnerSectionHeading('Download reports'),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton.icon(onPressed: () => _downloadReport('students'), icon: const Icon(Icons.download_outlined), label: const Text('Students CSV')),
+                  OutlinedButton.icon(onPressed: () => _downloadReport('attendance'), icon: const Icon(Icons.download_outlined), label: const Text('Attendance CSV')),
+                  OutlinedButton.icon(onPressed: () => _downloadReport('fees'), icon: const Icon(Icons.download_outlined), label: const Text('Fees CSV')),
+                  OutlinedButton.icon(onPressed: () => _downloadReport('admissions'), icon: const Icon(Icons.download_outlined), label: const Text('Admissions CSV')),
+                ]),
                 const _OwnerSectionHeading('School operations'),
                 _OwnerActionTile(icon: Icons.groups_2_outlined, title: 'Students & admissions',
                     subtitle: 'Register pupils, review active learners and manage transfers',
