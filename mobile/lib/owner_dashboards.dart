@@ -639,9 +639,9 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
-          color: tint.withOpacity(0.10),
+          color: tint.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: tint.withOpacity(0.18)),
+          border: Border.all(color: tint.withValues(alpha: 0.18)),
         ),
         child: Row(
           children: [
@@ -750,7 +750,7 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: colors.surfaceContainerHighest.withOpacity(0.45),
+                  color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -1516,7 +1516,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                         (_metrics['briefing'] as String).trim().isNotEmpty))
                   _BusinessOwnerBriefingCard(
                     briefing: _metrics['briefing'],
-                    currency: organization?['currency']?.toString() ?? 'KES',
+                    currency: organization['currency']?.toString() ?? 'KES',
                   ),
                 if ((_metrics['lowStockItems'] as List? ?? const []).isNotEmpty)
                   Card(
