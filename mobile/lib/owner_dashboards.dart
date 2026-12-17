@@ -291,7 +291,7 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(12, 12, 12, MediaQuery.paddingOf(context).bottom + 20),
           children: [
             if (_loading) const LinearProgressIndicator(),
             if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline), title: const Text('Could not load school overview'), subtitle: Text(_error!))),
@@ -357,12 +357,12 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
               Text('School overview', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               LayoutBuilder(builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 720 ? 4 : constraints.maxWidth >= 440 ? 2 : 1;
+                final columns = constraints.maxWidth >= 720 ? 4 : 2;
                 return GridView.count(
                   crossAxisCount: columns,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: columns == 1 ? 3.2 : 1.55,
+                  childAspectRatio: 1.45,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
                   children: _metrics.entries.map((entry) => _OwnerMetricCard(
@@ -655,12 +655,12 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
               Text('Business overview', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               LayoutBuilder(builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 900 ? 4 : constraints.maxWidth >= 560 ? 3 : constraints.maxWidth >= 360 ? 2 : 1;
+                final columns = constraints.maxWidth >= 900 ? 4 : constraints.maxWidth >= 560 ? 3 : 2;
                 return GridView.count(
                   crossAxisCount: columns,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: 1.65,
+                  childAspectRatio: constraints.maxWidth < 400 ? 1.35 : 1.55,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
                   children: values.entries.map((entry) => _OwnerMetricCard(
