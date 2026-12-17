@@ -844,6 +844,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
   bool _billingBusy = false;
   bool _loading = true;
   String? _error;
+  int _loadSequence = 0;
 
   @override
   void initState() {
@@ -852,6 +853,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
   }
 
   Future<void> _load({String? organizationId}) async {
+    final requestId = ++_loadSequence;
     if (mounted)
       setState(() {
         _loading = true;
@@ -860,6 +862,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
     try {
       final response =
           await widget.apiCall('GET', '/api/business/organizations');
+      if (!mounted || requestId != _loadSequence) return;
       final all = List<Map<String, dynamic>>.from(
         (response['organizations'] as List? ?? const [])
             .whereType<Map>()
@@ -906,6 +909,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
 
       final billingResult =
           await widget.apiCall('GET', '/api/workspace-billing/business/$id');
+      if (!mounted || requestId != _loadSequence) return;
       final billing = Map<String, dynamic>.from(billingResult['billing'] ?? {});
       if (billing['locked'] == true) {
         if (mounted)
@@ -921,7 +925,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
       }
       final result = await widget.apiCall(
           'GET', '/api/business/organizations/$id/dashboard');
-      if (!mounted) return;
+      if (!mounted || requestId != _loadSequence) return;
       setState(() {
         _owned = owned;
         _organization = profile;
@@ -931,7 +935,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
         _loading = false;
       });
     } catch (error) {
-      if (mounted)
+      if (mounted && requestId == _loadSequence)
         setState(() {
           _error = _ownerFriendlyError(error);
           _loading = false;
@@ -1115,7 +1119,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                             setDialogState(() => saving = false);
                             ScaffoldMessenger.of(dialogContext).showSnackBar(
                               SnackBar(
-                                content: Text('Profile update failed: $error'),
+                                content: Text('Profile update failed: ${_ownerFriendlyError(error)}'),
                               ),
                             );
                           }
@@ -1288,7 +1292,8 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
       'Open tasks': _metrics['openTasks'] ?? 0,
       'Open support cases': _metrics['openCases'] ?? 0,
       'Branches': (organization?['branches'] as List?)?.length ?? 0,
-      'Low-stock items': (_metrics['lowStockItems'] as List?)?.length ?? 0,
+      'Low-stock items': _metrics['lowStockCount'] ??
+          (_metrics['lowStockItems'] as List?)?.length ?? 0,
     };
     return Scaffold(
       appBar: AppBar(
