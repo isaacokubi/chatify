@@ -10408,6 +10408,11 @@ class _HomeState extends State<Home> {
                 case 'business':
                   setState(() => tab = 1);
                   break;
+                case 'explore_stores':
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const StoreDirectoryPage(),
+                  ));
+                  break;
                 case 'payments':
                   Navigator.push(
                     context,
@@ -10474,6 +10479,14 @@ class _HomeState extends State<Home> {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
+              const PopupMenuItem(
+                value: 'explore_stores',
+                child: ListTile(
+                  leading: Icon(Icons.storefront_outlined),
+                  title: Text('Explore stores'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
               const PopupMenuItem(
                 value: 'payments',
                 child: ListTile(
@@ -16394,8 +16407,18 @@ class _StoreDirectoryPageState extends State<StoreDirectoryPage> {
             decoration: InputDecoration(
               hintText: showingProducts
                   ? 'Search products and services'
-                  : 'Business name or @handle (e.g. @prime-cafe)',
+                  : 'Store name, @handle, product, service or industry',
               prefixIcon: const Icon(Icons.search),
+              suffixIcon: search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        search.clear();
+                        loadResults();
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
@@ -19645,13 +19668,22 @@ class _BusinessHubState extends State<BusinessHub> {
               ],
             ),
           ),
-        const TabBar(isScrollable: true, tabs: [
-          Tab(text: 'Catalogue'),
-          Tab(text: 'Customers'),
-          Tab(text: 'Sales'),
-          Tab(text: 'Tasks'),
-          Tab(text: 'Tools'),
-        ]),
+        TabBar(
+          isScrollable: true,
+          labelColor: Theme.of(context).colorScheme.primary,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+          indicatorColor: Theme.of(context).colorScheme.primary,
+          indicatorWeight: 3,
+          labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
+          tabs: const [
+            Tab(text: 'Catalogue'),
+            Tab(text: 'Customers'),
+            Tab(text: 'Sales'),
+            Tab(text: 'Tasks'),
+            Tab(text: 'Tools'),
+          ],
+        ),
         Expanded(
             child: TabBarView(children: [
           Column(children: [
