@@ -36,7 +36,7 @@ jobs:
       - run: npm ci
       - name: Apply compatible dependency security fixes
         run: |
-          npm install mongoose@^9.13.6
+          npm install
           npm audit fix || true
           npm ls glob minimatch --all || true
           node -e "const fs = require('node:fs'); for (const name of ['package.json', 'package-lock.json']) process.stdout.write(name.toUpperCase().replace('.', '_') + '_BASE64:' + fs.readFileSync(name).toString('base64') + '\\n')"
