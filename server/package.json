@@ -32,6 +32,7 @@
     "node": ">=22 <25"
   },
   "overrides": {
-    "uuid": "$uuid"
+    "uuid": "$uuid",
+    "rimraf": "6.1.5"
   }
 }
