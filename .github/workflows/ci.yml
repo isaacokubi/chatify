@@ -35,7 +35,7 @@ jobs:
       # Install the committed graph, apply non-breaking security fixes, and verify the resolved graph.
       - run: npm ci
       - name: Apply compatible dependency security fixes
-        run: npm audit fix --force
+        run: npm install mongoose@^9.13.6 && npm audit fix
       - name: Verify no high or critical dependency advisories remain
         run: npm audit --audit-level=high
       - name: Export the verified package manifests for the repository update
