@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 typedef OwnerDashboardApiCall = Future<Map<String, dynamic>>
     Function(String method, String path, [Map<String, dynamic>? body]);
@@ -552,6 +553,469 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
   }
 }
 
+
+class _BusinessOwnerBriefingCard extends StatelessWidget {
+  const _BusinessOwnerBriefingCard({
+    required this.briefing,
+    required this.currency,
+  });
+
+  final dynamic briefing;
+  final String currency;
+
+  String _money(dynamic value) {
+    final amount = value is num ? value.toDouble() : double.tryParse('${value}') ?? 0;
+    final candidate = currency.trim().toUpperCase();
+    final code = RegExp(r'^[A-Z]{3}$').hasMatch(candidate) ? candidate : 'KES';
+    return NumberFormat.currency(
+      name: code,
+      symbol: code == 'KES' ? 'KSh ' : '${code} ',
+      decimalDigits: amount == amount.roundToDouble() ? 0 : 2,
+    ).format(amount);
+  }
+
+  String _date(dynamic value) {
+    final parsed = value is DateTime ? value : DateTime.tryParse('${value}');
+    if (parsed == null) return 'Date not set';
+    return DateFormat('EEE, d MMM · h:mm a').format(parsed.toLocal());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    if (briefing is String) {
+      final message = (briefing as String).trim();
+      if (message.isEmpty) return const SizedBox.shrink();
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Icon(Icons.auto_awesome_outlined, color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Owner briefing',
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800)),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              Text(message, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
+            ],
+          ),
+        ),
+      );
+    }
+    if (briefing is! Map) return const SizedBox.shrink();
+
+    final data = Map<String, dynamic>.from(briefing as Map);
+    final overdue = _count(data['overdueTasks']);
+    final dueSoon = _count(data['tasksDueWithin24Hours']);
+    final outstanding = _count(data['outstandingDocuments']);
+    final unresolved = _count(data['unresolvedCases']);
+    final amount = data['outstandingAmount'] is num
+        ? (data['outstandingAmount'] as num).toDouble()
+        : double.tryParse('${data['outstandingAmount']}') ?? 0;
+    final actions = (data['nextActions'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .take(5)
+        .toList();
+    final generatedAt = data['generatedAt'];
+    final hasUrgentWork = overdue > 0 || dueSoon > 0;
+    final summary = overdue > 0
+        ? 'You have ${overdue} overdue ${overdue == 1 ? 'task' : 'tasks'} that need attention.'
+        : dueSoon > 0
+            ? '${dueSoon} ${dueSoon == 1 ? 'task is' : 'tasks are'} due within the next 24 hours.'
+            : outstanding > 0
+                ? '${outstanding} ${outstanding == 1 ? 'document is' : 'documents are'} awaiting payment or a response.'
+                : unresolved > 0
+                    ? '${unresolved} open support ${unresolved == 1 ? 'case needs' : 'cases need'} follow-up.'
+                    : 'Your business is up to date. There are no urgent tasks to action.';
+
+    Widget stat(String label, int value, IconData icon, Color tint) {
+      return Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: tint.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: tint.withValues(alpha: 0.18)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: tint),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${value}',
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800)),
+                  Text(label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall
+                          ?.copyWith(color: colors.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.auto_awesome_outlined,
+                      color: colors.onPrimaryContainer),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Owner briefing',
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800)),
+                      Text(
+                        generatedAt == null
+                            ? 'Business activity at a glance'
+                            : 'Updated ${_date(generatedAt)}',
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                if (hasUrgentWork)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: colors.errorContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text('Needs attention',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onErrorContainer,
+                          fontWeight: FontWeight.w700,
+                        )),
+                  )
+                else
+                  Icon(Icons.check_circle_outline, color: colors.primary),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(summary,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                )),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = (constraints.maxWidth - 8) / 2;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    SizedBox(width: width, child: stat('Overdue tasks', overdue, Icons.warning_amber_rounded, colors.error)),
+                    SizedBox(width: width, child: stat('Due in 24 hours', dueSoon, Icons.schedule_outlined, colors.tertiary)),
+                    SizedBox(width: width, child: stat('Outstanding documents', outstanding, Icons.description_outlined, colors.primary)),
+                    SizedBox(width: width, child: stat('Open support cases', unresolved, Icons.support_agent_outlined, colors.secondary)),
+                  ],
+                );
+              },
+            ),
+            if (amount > 0) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.account_balance_wallet_outlined, color: colors.primary),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('Outstanding amount', style: theme.textTheme.bodyMedium)),
+                    Text(_money(amount), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Text('Next actions', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            if (actions.isEmpty)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.check_circle_outline, size: 18, color: colors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('No scheduled tasks require immediate attention.',
+                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4)),
+                  ),
+                ],
+              )
+            else
+              ...actions.map((action) {
+                final title = action['title']?.toString().trim();
+                final dueAt = DateTime.tryParse('${action['dueAt'] ?? ''}');
+                final isOverdue = dueAt != null && dueAt.isBefore(DateTime.now());
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        isOverdue ? Icons.error_outline : Icons.event_outlined,
+                        size: 19,
+                        color: isOverdue ? colors.error : colors.primary,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title == null || title.isEmpty ? 'Untitled task' : title,
+                                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                            Text(
+                              '${isOverdue ? 'Overdue · ' : 'Due · '}${_date(action['dueAt'])}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: isOverdue ? colors.error : colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+typedef _BusinessProfileSave = Future<void> Function(
+  Map<String, dynamic> payload,
+);
+
+class _BusinessProfileEditDialog extends StatefulWidget {
+  const _BusinessProfileEditDialog({
+    required this.organization,
+    required this.onSave,
+  });
+
+  final Map<String, dynamic> organization;
+  final _BusinessProfileSave onSave;
+
+  @override
+  State<_BusinessProfileEditDialog> createState() =>
+      _BusinessProfileEditDialogState();
+}
+
+class _BusinessProfileEditDialogState
+    extends State<_BusinessProfileEditDialog> {
+  static const _industries = <String>[
+    'retail',
+    'wholesale',
+    'consulting',
+    'tourism',
+    'hospitality',
+    'logistics',
+    'construction',
+    'salon',
+    'education',
+    'agriculture',
+    'real_estate',
+    'health_admin',
+    'legal',
+    'automotive',
+    'events',
+    'other',
+  ];
+
+  late final Map<String, TextEditingController> _fields;
+  late String _industry;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final organization = widget.organization;
+    _fields = {
+      'name': TextEditingController(text: '${organization['name'] ?? ''}'),
+      'description': TextEditingController(
+          text: '${organization['description'] ?? ''}'),
+      'email': TextEditingController(text: '${organization['email'] ?? ''}'),
+      'phone': TextEditingController(text: '${organization['phone'] ?? ''}'),
+      'website':
+          TextEditingController(text: '${organization['website'] ?? ''}'),
+      'country':
+          TextEditingController(text: '${organization['country'] ?? ''}'),
+      'currency': TextEditingController(
+          text: '${organization['currency'] ?? 'KES'}'),
+      'timezone': TextEditingController(
+          text: '${organization['timezone'] ?? 'Africa/Nairobi'}'),
+    };
+    _industry = '${organization['industry'] ?? 'other'}';
+    if (!_industries.contains(_industry)) _industry = 'other';
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _fields.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _fields['name']!.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Business name is required.')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    final payload = <String, dynamic>{
+      for (final key in _fields.keys) key: _fields[key]!.text.trim(),
+      'industry': _industry,
+    };
+    try {
+      await widget.onSave(payload);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Profile update failed: ${_ownerFriendlyError(error)}',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit business profile'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _fields['name'],
+                decoration: const InputDecoration(
+                  labelText: 'Business name *',
+                ),
+              ),
+              TextField(
+                controller: _fields['description'],
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Description'),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: _industry,
+                decoration: const InputDecoration(labelText: 'Industry'),
+                items: _industries
+                    .map((value) => DropdownMenuItem(
+                          value: value,
+                          child: Text(value.replaceAll('_', ' ')),
+                        ))
+                    .toList(),
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() => _industry = value);
+                        }
+                      },
+              ),
+              TextField(
+                controller: _fields['email'],
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              TextField(
+                controller: _fields['phone'],
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone'),
+              ),
+              TextField(
+                controller: _fields['website'],
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(labelText: 'Website'),
+              ),
+              TextField(
+                controller: _fields['country'],
+                decoration: const InputDecoration(labelText: 'Country'),
+              ),
+              TextField(
+                controller: _fields['currency'],
+                decoration: const InputDecoration(labelText: 'Currency'),
+              ),
+              TextField(
+                controller: _fields['timezone'],
+                decoration: const InputDecoration(labelText: 'Timezone'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton.icon(
+          onPressed: _saving ? null : _save,
+          icon: _saving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save_outlined),
+          label: Text(_saving ? 'Saving…' : 'Save profile'),
+        ),
+      ],
+    );
+  }
+}
+
 class BusinessOwnerDashboard extends StatefulWidget {
   const BusinessOwnerDashboard({
     super.key,
@@ -576,6 +1040,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
   bool _billingBusy = false;
   bool _loading = true;
   String? _error;
+  int _loadSequence = 0;
 
   @override
   void initState() {
@@ -584,6 +1049,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
   }
 
   Future<void> _load({String? organizationId}) async {
+    final requestId = ++_loadSequence;
     if (mounted)
       setState(() {
         _loading = true;
@@ -592,6 +1058,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
     try {
       final response =
           await widget.apiCall('GET', '/api/business/organizations');
+      if (!mounted || requestId != _loadSequence) return;
       final all = List<Map<String, dynamic>>.from(
         (response['organizations'] as List? ?? const [])
             .whereType<Map>()
@@ -638,6 +1105,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
 
       final billingResult =
           await widget.apiCall('GET', '/api/workspace-billing/business/$id');
+      if (!mounted || requestId != _loadSequence) return;
       final billing = Map<String, dynamic>.from(billingResult['billing'] ?? {});
       if (billing['locked'] == true) {
         if (mounted)
@@ -653,7 +1121,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
       }
       final result = await widget.apiCall(
           'GET', '/api/business/organizations/$id/dashboard');
-      if (!mounted) return;
+      if (!mounted || requestId != _loadSequence) return;
       setState(() {
         _owned = owned;
         _organization = profile;
@@ -663,7 +1131,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
         _loading = false;
       });
     } catch (error) {
-      if (mounted)
+      if (mounted && requestId == _loadSequence)
         setState(() {
           _error = _ownerFriendlyError(error);
           _loading = false;
@@ -675,205 +1143,44 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
     final organization = _organization;
     if (organization == null || _loading) return;
 
-    final fields = <String, TextEditingController>{
-      'name': TextEditingController(text: '${organization['name'] ?? ''}'),
-      'description':
-          TextEditingController(text: '${organization['description'] ?? ''}'),
-      'email': TextEditingController(text: '${organization['email'] ?? ''}'),
-      'phone': TextEditingController(text: '${organization['phone'] ?? ''}'),
-      'website':
-          TextEditingController(text: '${organization['website'] ?? ''}'),
-      'country':
-          TextEditingController(text: '${organization['country'] ?? ''}'),
-      'currency':
-          TextEditingController(text: '${organization['currency'] ?? 'KES'}'),
-      'timezone': TextEditingController(
-          text: '${organization['timezone'] ?? 'Africa/Nairobi'}'),
-    };
-
-    const industries = <String>[
-      'retail',
-      'wholesale',
-      'consulting',
-      'tourism',
-      'hospitality',
-      'logistics',
-      'construction',
-      'salon',
-      'education',
-      'agriculture',
-      'real_estate',
-      'health_admin',
-      'legal',
-      'automotive',
-      'events',
-      'other',
-    ];
-    var industry = '${organization['industry'] ?? 'other'}';
-    if (!industries.contains(industry)) industry = 'other';
-    var saving = false;
-
-    try {
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Edit business profile'),
-            content: SizedBox(
-              width: 480,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: fields['name'],
-                      decoration: const InputDecoration(
-                        labelText: 'Business name *',
-                      ),
-                    ),
-                    TextField(
-                      controller: fields['description'],
-                      maxLines: 3,
-                      decoration:
-                          const InputDecoration(labelText: 'Description'),
-                    ),
-                    DropdownButtonFormField<String>(
-                      initialValue: industry,
-                      decoration: const InputDecoration(labelText: 'Industry'),
-                      items: industries
-                          .map((value) => DropdownMenuItem(
-                                value: value,
-                                child: Text(value.replaceAll('_', ' ')),
-                              ))
-                          .toList(),
-                      onChanged: saving
-                          ? null
-                          : (value) {
-                              if (value != null) {
-                                setDialogState(() => industry = value);
-                              }
-                            },
-                    ),
-                    TextField(
-                      controller: fields['email'],
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                    ),
-                    TextField(
-                      controller: fields['phone'],
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Phone'),
-                    ),
-                    TextField(
-                      controller: fields['website'],
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(labelText: 'Website'),
-                    ),
-                    TextField(
-                      controller: fields['country'],
-                      decoration: const InputDecoration(labelText: 'Country'),
-                    ),
-                    TextField(
-                      controller: fields['currency'],
-                      decoration: const InputDecoration(labelText: 'Currency'),
-                    ),
-                    TextField(
-                      controller: fields['timezone'],
-                      decoration: const InputDecoration(labelText: 'Timezone'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: saving
-                    ? null
-                    : () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton.icon(
-                onPressed: saving
-                    ? null
-                    : () async {
-                        final name = fields['name']!.text.trim();
-                        if (name.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text('Business name is required.')),
-                          );
-                          return;
-                        }
-                        setDialogState(() => saving = true);
-                        try {
-                          final id =
-                              Uri.encodeComponent(_idOf(organization['_id']));
-                          final payload = <String, dynamic>{
-                            for (final key in fields.keys)
-                              key: fields[key]!.text.trim(),
-                            'industry': industry,
-                          };
-                          final response = await widget.apiCall(
-                            'PATCH',
-                            '/api/business/organizations/$id',
-                            payload,
-                          );
-                          if (!mounted || !dialogContext.mounted) return;
-                          final updated = response['organization'] is Map
-                              ? Map<String, dynamic>.from(
-                                  response['organization'])
-                              : <String, dynamic>{};
-                          setState(() {
-                            _organization = {
-                              ...organization,
-                              ...payload,
-                              ...updated,
-                            };
-                            _owned = _owned.map((org) {
-                              if (_idOf(org['_id']) !=
-                                  _idOf(organization['_id'])) {
-                                return org;
-                              }
-                              return {
-                                ...org,
-                                ...payload,
-                                ...updated,
-                              };
-                            }).toList();
-                          });
-                          Navigator.of(dialogContext).pop(true);
-                        } catch (error) {
-                          if (dialogContext.mounted) {
-                            setDialogState(() => saving = false);
-                            ScaffoldMessenger.of(dialogContext).showSnackBar(
-                              SnackBar(
-                                content: Text('Profile update failed: $error'),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                icon: saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.save_outlined),
-                label: Text(saving ? 'Saving…' : 'Save profile'),
-              ),
-            ],
-          ),
-        ),
+    Map<String, dynamic>? savedOrganization;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (_) => _BusinessProfileEditDialog(
+        organization: organization,
+        onSave: (payload) async {
+          final id = Uri.encodeComponent(_idOf(organization['_id']));
+          final response = await widget.apiCall(
+            'PATCH',
+            '/api/business/organizations/$id',
+            payload,
+          );
+          final updated = response['organization'] is Map
+              ? Map<String, dynamic>.from(response['organization'])
+              : <String, dynamic>{};
+          savedOrganization = {
+            ...organization,
+            ...payload,
+            ...updated,
+          };
+        },
+      ),
+    );
+    if (result == true && mounted) {
+      if (savedOrganization != null) {
+        setState(() {
+          _organization = savedOrganization;
+          _owned = _owned.map((org) {
+            if (_idOf(org['_id']) != _idOf(organization['_id'])) {
+              return org;
+            }
+            return savedOrganization!;
+          }).toList();
+        });
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Business profile updated.')),
       );
-      if (result == true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Business profile updated.')),
-        );
-      }
-    } finally {
-      for (final controller in fields.values) {
-        controller.dispose();
-      }
     }
   }
 
@@ -1020,7 +1327,8 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
       'Open tasks': _metrics['openTasks'] ?? 0,
       'Open support cases': _metrics['openCases'] ?? 0,
       'Branches': (organization?['branches'] as List?)?.length ?? 0,
-      'Low-stock items': (_metrics['lowStockItems'] as List?)?.length ?? 0,
+      'Low-stock items': _metrics['lowStockCount'] ??
+          (_metrics['lowStockItems'] as List?)?.length ?? 0,
     };
     return Scaffold(
       appBar: AppBar(
@@ -1238,14 +1546,12 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                   );
                 }),
                 const _OwnerSectionHeading('Operational focus'),
-                if ((_metrics['briefing']?.toString().trim().isNotEmpty ??
-                    false))
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.assignment_outlined),
-                      title: const Text('Owner briefing'),
-                      subtitle: Text(_metrics['briefing'].toString()),
-                    ),
+                if (_metrics['briefing'] is Map ||
+                    (_metrics['briefing'] is String &&
+                        (_metrics['briefing'] as String).trim().isNotEmpty))
+                  _BusinessOwnerBriefingCard(
+                    briefing: _metrics['briefing'],
+                    currency: organization['currency']?.toString() ?? 'KES',
                   ),
                 if ((_metrics['lowStockItems'] as List? ?? const []).isNotEmpty)
                   Card(

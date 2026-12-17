@@ -685,4 +685,356 @@ void main() {
     expect(paymentStatusCalls, 1);
     expect(setupPaid, isTrue);
   });
+
+  testWidgets(
+      'structured owner briefing shows readable priorities, totals and next actions',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final past = DateTime.now().subtract(const Duration(hours: 3));
+    final future = DateTime.now().add(const Duration(hours: 5));
+    Future<Map<String, dynamic>> api(String method, String path,
+        [Map<String, dynamic>? body]) async {
+      if (path == '/api/business/organizations') {
+        return {
+          'organizations': [
+            {
+              '_id': 'briefing-business',
+              'ownerId': 'owner-1',
+              'name': 'Briefing Business',
+              'currency': 'KES',
+              'branches': [],
+            }
+          ]
+        };
+      }
+      if (path.endsWith('/workspace-billing/business/briefing-business')) {
+        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+      }
+      if (path.endsWith('/dashboard')) {
+        return {
+          'metrics': {
+            'customers': 12,
+            'activeCatalogItems': 7,
+            'documents': 9,
+            'openTasks': 3,
+            'openCases': 2,
+            'lowStockItems': [],
+            'briefing': {
+              'generatedAt': DateTime.now().toIso8601String(),
+              'overdueTasks': 2,
+              'tasksDueWithin24Hours': 1,
+              'outstandingDocuments': 4,
+              'outstandingAmount': 12500,
+              'unresolvedCases': 3,
+              'nextActions': [
+                {
+                  'id': 'late-task',
+                  'title': 'Follow up on the overdue supplier delivery',
+                  'dueAt': past.toIso8601String(),
+                  'status': 'open',
+                },
+                {
+                  'id': 'soon-task',
+                  'title': 'Confirm tomorrow customer appointment',
+                  'dueAt': future.toIso8601String(),
+                  'status': 'in_progress',
+                },
+              ],
+            },
+          },
+        };
+      }
+      return {};
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: BusinessOwnerDashboard(
+        apiCall: api,
+        currentUserId: 'owner-1',
+        onManage: () {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Owner briefing'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Needs attention'), findsOneWidget);
+    expect(find.textContaining('2 overdue tasks'), findsOneWidget);
+    expect(find.text('Overdue tasks'), findsOneWidget);
+    expect(find.text('Due in 24 hours'), findsOneWidget);
+    expect(find.text('Outstanding documents'), findsOneWidget);
+    expect(find.text('Open support cases'), findsWidgets);
+    expect(find.text('KSh 12,500'), findsOneWidget);
+    expect(find.text('Next actions'), findsOneWidget);
+    expect(find.text('Follow up on the overdue supplier delivery'),
+        findsOneWidget);
+    expect(find.text('Confirm tomorrow customer appointment'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('structured owner briefing has a clear all-caught-up state',
+      (tester) async {
+    Future<Map<String, dynamic>> api(String method, String path,
+        [Map<String, dynamic>? body]) async {
+      if (path == '/api/business/organizations') {
+        return {
+          'organizations': [
+            {
+              '_id': 'clear-business',
+              'ownerId': 'owner-1',
+              'name': 'Clear Business',
+              'currency': 'KES',
+              'branches': [],
+            }
+          ]
+        };
+      }
+      if (path.contains('/workspace-billing/business/')) {
+        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+      }
+      if (path.endsWith('/dashboard')) {
+        return {
+          'metrics': {
+            'briefing': {
+              'overdueTasks': 0,
+              'tasksDueWithin24Hours': 0,
+              'outstandingDocuments': 0,
+              'outstandingAmount': 0,
+              'unresolvedCases': 0,
+              'nextActions': [],
+            },
+          },
+        };
+      }
+      return {};
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: BusinessOwnerDashboard(
+        apiCall: api,
+        currentUserId: 'owner-1',
+        onManage: () {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Owner briefing'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Your business is up to date. There are no urgent tasks to action.'),
+        findsOneWidget);
+    expect(find.text('No scheduled tasks require immediate attention.'),
+        findsOneWidget);
+    expect(find.text('Needs attention'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('business owner briefing keeps supporting legacy text readable',
+      (tester) async {
+    Future<Map<String, dynamic>> api(String method, String path,
+        [Map<String, dynamic>? body]) async {
+      if (path == '/api/business/organizations') {
+        return {
+          'organizations': [
+            {
+              '_id': 'legacy-business',
+              'ownerId': 'owner-1',
+              'name': 'Legacy Business',
+              'branches': [],
+            }
+          ]
+        };
+      }
+      if (path.contains('/workspace-billing/business/')) {
+        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+      }
+      if (path.endsWith('/dashboard')) {
+        return {
+          'metrics': {
+            'briefing': 'Review the pending supplier quotation and call the customer.',
+          },
+        };
+      }
+      return {};
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: BusinessOwnerDashboard(
+        apiCall: api,
+        currentUserId: 'owner-1',
+        onManage: () {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Owner briefing'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.text('Review the pending supplier quotation and call the customer.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('business owner can edit and refresh the full business profile',
+      (tester) async {
+    var savedPayload = <String, dynamic>{};
+    Future<Map<String, dynamic>> api(String method, String path,
+        [Map<String, dynamic>? body]) async {
+      if (path == '/api/business/organizations') {
+        return {
+          'organizations': [
+            {
+              '_id': 'profile-business',
+              'ownerId': 'owner-1',
+              'name': 'Old Business Name',
+              'industry': 'retail',
+              'currency': 'KES',
+              'branches': [],
+            }
+          ]
+        };
+      }
+      if (path.endsWith('/profile-business')) {
+        if (method == 'PATCH') {
+          savedPayload = Map<String, dynamic>.from(body ?? {});
+          return {
+            'organization': {
+              ...savedPayload,
+              '_id': 'profile-business',
+              'ownerId': 'owner-1',
+            }
+          };
+        }
+        return {
+          'organization': {
+            '_id': 'profile-business',
+            'ownerId': 'owner-1',
+            'name': 'Old Business Name',
+            'description': 'A complete business profile.',
+            'email': 'owner@example.test',
+            'phone': '0712345678',
+            'website': 'https://example.test',
+            'country': 'KE',
+            'currency': 'KES',
+            'timezone': 'Africa/Nairobi',
+            'industry': 'retail',
+            'branches': [],
+          }
+        };
+      }
+      if (path.contains('/workspace-billing/business/')) {
+        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+      }
+      if (path.endsWith('/dashboard')) return {'metrics': {}};
+      return {};
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: BusinessOwnerDashboard(
+        apiCall: api,
+        currentUserId: 'owner-1',
+        onManage: () {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Edit business profile'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byTooltip('Edit business profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit business profile'), findsWidgets);
+    await tester.enterText(find.byType(TextField).first, 'Updated Market');
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+
+    expect(savedPayload['name'], 'Updated Market');
+    expect(savedPayload['currency'], 'KES');
+    expect(savedPayload['timezone'], 'Africa/Nairobi');
+    await tester.drag(find.byType(ListView).first, const Offset(0, 1200));
+    await tester.pumpAndSettle();
+    expect(find.text('Updated Market'), findsOneWidget);
+    expect(find.text('Business profile updated.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('business dashboard renders low-stock items and opens workspace',
+      (tester) async {
+    var manageCalls = 0;
+    Future<Map<String, dynamic>> api(String method, String path,
+        [Map<String, dynamic>? body]) async {
+      if (path == '/api/business/organizations') {
+        return {
+          'organizations': [
+            {
+              '_id': 'stock-business',
+              'ownerId': 'owner-1',
+              'name': 'Stock Business',
+              'branches': [{}, {}, {}],
+            }
+          ]
+        };
+      }
+      if (path.contains('/workspace-billing/business/')) {
+        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+      }
+      if (path.endsWith('/dashboard')) {
+        return {
+          'metrics': {
+            'customers': 6,
+            'activeCatalogItems': 4,
+            'documents': 8,
+            'openTasks': 2,
+            'openCases': 1,
+            'lowStockItems': [
+              {'id': 'item-1', 'name': 'Maize flour', 'stock': 2, 'lowStockAt': 5},
+              {'id': 'item-2', 'name': 'Cooking oil', 'stock': 1, 'lowStockAt': 4},
+            ],
+          },
+        };
+      }
+      return {};
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: BusinessOwnerDashboard(
+        apiCall: api,
+        currentUserId: 'owner-1',
+        onManage: () => manageCalls++,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Low-stock watchlist'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Maize flour'), findsOneWidget);
+    expect(find.text('Cooking oil'), findsOneWidget);
+    expect(find.text('Stock: 2 · Reorder level: 5'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Manage business workspace'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final manageButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Manage business workspace'),
+    );
+    manageButton.onPressed!();
+    expect(manageCalls, 1);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -707,7 +707,140 @@ export function registerBusinessRoutes({app, auth, mongoose, User, Conversation,
   app.post('/api/business/organizations/:orgId/workflows/:workflowId/test', auth, async (req,res)=>{const org=await requireOrg(req,res);if(!org)return;const workflow=await Workflow.findOne({_id:req.params.workflowId,organizationId:org._id});if(!workflow)return res.status(404).json({error:'Workflow not found'});const run={status:'test_only',triggerData:req.body?.sample||{},result:{wouldRun:workflow.actions.map(a=>a.actionType),executed:false},ranAt:new Date(),ranBy:req.user._id};workflow.runs.push(run);if(workflow.runs.length>100)workflow.runs=workflow.runs.slice(-100);await workflow.save();res.json({workflowId:String(workflow._id),test:run,notice:'Test mode records the proposed actions but does not send messages or move money.'});});
 
   // Dashboard, search, portability and a public read-only storefront for a verified slug.
-  app.get('/api/business/organizations/:orgId/dashboard', auth, async (req,res)=>{const org=await requireOrg(req,res);if(!org)return;const [customers,products,documents,tasks,cases,lowStock]=await Promise.all([Customer.countDocuments({organizationId:org._id,archivedAt:{$exists:false}}),CatalogItem.countDocuments({organizationId:org._id,active:true}),BusinessDocument.find({organizationId:org._id}).limit(500),BusinessTask.find({organizationId:org._id}).limit(500),BusinessCase.find({organizationId:org._id}).limit(500),CatalogItem.find({organizationId:org._id,active:true,$expr:{$lte:['$stock','$lowStockAt']}}).limit(100)]);res.json({organization:{id:String(org._id),name:org.name,industry:org.industry,plan:org.plan},metrics:{customers,activeCatalogItems:products,documents:documents.length,openTasks:tasks.filter(t=>!['done','cancelled'].includes(t.status)).length,openCases:cases.filter(c=>!['resolved','closed'].includes(c.status)).length,lowStockItems:lowStock.map(item=>({id:String(item._id),name:item.name,stock:item.stock,lowStockAt:item.lowStockAt})),briefing:buildBusinessBriefing({tasks,documents,cases})}});});
+  app.get('/api/business/organizations/:orgId/dashboard', auth, async (req, res) => {
+    const org = await requireOrg(req, res);
+    if (!org) return;
+
+    const now = new Date();
+    const next24Hours = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    const openTaskFilter = {
+      organizationId: org._id,
+      status: { $nin: ['done', 'cancelled'] },
+    };
+    const outstandingDocumentFilter = {
+      organizationId: org._id,
+      status: { $in: ['sent', 'accepted', 'part_paid'] },
+    };
+    const unresolvedCaseFilter = {
+      organizationId: org._id,
+      status: { $nin: ['resolved', 'closed'] },
+    };
+    const lowStockFilter = {
+      organizationId: org._id,
+      active: true,
+      $expr: { $lte: ['$stock', '$lowStockAt'] },
+    };
+
+    const [
+      customers,
+      activeCatalogItems,
+      documents,
+      openTasks,
+      openCases,
+      overdueTasks,
+      tasksDueWithin24Hours,
+      outstandingDocuments,
+      outstandingAmountRows,
+      unresolvedCases,
+      lowStockCount,
+      lowStockItems,
+      nextActions,
+    ] = await Promise.all([
+      Customer.countDocuments({
+        organizationId: org._id,
+        archivedAt: { $exists: false },
+      }),
+      CatalogItem.countDocuments({ organizationId: org._id, active: true }),
+      BusinessDocument.countDocuments({ organizationId: org._id }),
+      BusinessTask.countDocuments(openTaskFilter),
+      BusinessCase.countDocuments(unresolvedCaseFilter),
+      BusinessTask.countDocuments({
+        ...openTaskFilter,
+        dueAt: { $lt: now },
+      }),
+      BusinessTask.countDocuments({
+        ...openTaskFilter,
+        dueAt: { $gte: now, $lte: next24Hours },
+      }),
+      BusinessDocument.countDocuments(outstandingDocumentFilter),
+      BusinessDocument.aggregate([
+        { $match: outstandingDocumentFilter },
+        {
+          $group: {
+            _id: null,
+            amount: {
+              $sum: {
+                $max: [
+                  0,
+                  {
+                    $subtract: [
+                      '$total',
+                      { $ifNull: ['$paidAmount', 0] },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ]),
+      BusinessCase.countDocuments(unresolvedCaseFilter),
+      CatalogItem.countDocuments(lowStockFilter),
+      CatalogItem.find(lowStockFilter)
+        .sort({ stock: 1, name: 1 })
+        .limit(100)
+        .select('name stock lowStockAt')
+        .lean(),
+      BusinessTask.find({
+        ...openTaskFilter,
+        dueAt: { $lte: next24Hours },
+      })
+        .sort({ dueAt: 1 })
+        .limit(10)
+        .select('title dueAt status')
+        .lean(),
+    ]);
+
+    const briefing = buildBusinessBriefing({
+      tasks: nextActions,
+      documents: [],
+      cases: [],
+      now,
+    });
+    Object.assign(briefing, {
+      overdueTasks,
+      tasksDueWithin24Hours,
+      outstandingDocuments,
+      outstandingAmount: Math.round(
+        Number(outstandingAmountRows[0]?.amount || 0) * 100,
+      ) / 100,
+      unresolvedCases,
+    });
+
+    res.json({
+      organization: {
+        id: String(org._id),
+        name: org.name,
+        industry: org.industry,
+        plan: org.plan,
+      },
+      metrics: {
+        customers,
+        activeCatalogItems,
+        documents,
+        openTasks,
+        openCases,
+        lowStockCount,
+        lowStockItems: lowStockItems.map((item) => ({
+          id: String(item._id),
+          name: item.name,
+          stock: item.stock,
+          lowStockAt: item.lowStockAt,
+        })),
+        briefing,
+      },
+    });
+  });
   app.get('/api/business/organizations/:orgId/search', auth, async (req,res)=>{const org=await requireOrg(req,res);if(!org)return;const term=shortText(req.query.q,100);if(term.length<2)return res.status(400).json({error:'Search for at least two characters'});const safe=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const regex=new RegExp(safe,'i');const [customers,documents,tasks,cases]=await Promise.all([Customer.find({organizationId:org._id,archivedAt:{$exists:false},$or:[{name:regex},{email:regex},{phone:regex},{company:regex}]}).limit(20),BusinessDocument.find({organizationId:org._id,$or:[{number:regex},{notes:regex}]}).limit(20),BusinessTask.find({organizationId:org._id,$or:[{title:regex},{description:regex}]}).limit(20),BusinessCase.find({organizationId:org._id,$or:[{title:regex},{description:regex}]}).limit(20)]);res.json({query:term,results:{customers,documents,tasks,cases}});});
   // Branches let one organization manage several shops, offices or depots under one workspace.
   app.post('/api/business/organizations/:orgId/branches', auth, async (req,res)=>{const org=await requireOrg(req,res);if(!org||!requireManager(org,req,res))return;const name=shortText(req.body?.name,120);if(!name)return res.status(400).json({error:'Branch name is required'});if(!await canCreateWithinPlan(org,'branches',null,res,org.branches.length))return;org.branches.push({name,address:shortText(req.body.address,400),phone:shortText(req.body.phone,40),active:true});await org.save();const branch=org.branches[org.branches.length-1];await recordAudit(org,req.user._id,'branch.created','branch',branch._id,'Added branch');res.status(201).json({branch,branches:org.branches});});
