@@ -663,8 +663,10 @@ class _BusinessHubState extends State<BusinessHub> {
     final name = organization?['name']?.toString().trim().isNotEmpty == true
         ? organization!['name'].toString().trim()
         : 'Our store';
-    final website = _externalWebsiteUri(organization?['website']?.toString() ?? '');
-    final message = StringBuffer('Visit $name on Chatify: ${_publicStorefrontUrl(slug)}');
+    final website =
+        _externalWebsiteUri(organization?['website']?.toString() ?? '');
+    final message =
+        StringBuffer('Visit $name on Chatify: ${_publicStorefrontUrl(slug)}');
     if (website != null) message.write('\nOur website: $website');
     await Share.share(message.toString(), subject: 'Visit $name');
   }

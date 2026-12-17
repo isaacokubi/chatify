@@ -35,8 +35,20 @@ void main() {
             'admissionsThisMonth': 2,
             'members': 3,
             'staff': 2,
-            'attendance': {'present': 8, 'absent': 1, 'late': 2, 'excused': 1, 'total': 12},
-            'fees': {'charged': 120000, 'paid': 75000, 'outstanding': 45000, 'overpaid': 0, 'charges': 6},
+            'attendance': {
+              'present': 8,
+              'absent': 1,
+              'late': 2,
+              'excused': 1,
+              'total': 12
+            },
+            'fees': {
+              'charged': 120000,
+              'paid': 75000,
+              'outstanding': 45000,
+              'overpaid': 0,
+              'charges': 6
+            },
           }
         };
       }
@@ -83,11 +95,29 @@ void main() {
         return {
           'billing': {'locked': false, 'status': 'ACTIVE'}
         };
-      if (path.contains('/dashboard-summary')) return {'summary': {
-        'activeStudents': 1, 'admissionsThisMonth': 0, 'members': 1, 'staff': 1,
-        'attendance': {'present': 1, 'absent': 0, 'late': 0, 'excused': 0, 'total': 1},
-        'fees': {'charged': 1000, 'paid': 0, 'outstanding': 1000, 'overpaid': 0, 'charges': 1},
-      }};
+      if (path.contains('/dashboard-summary'))
+        return {
+          'summary': {
+            'activeStudents': 1,
+            'admissionsThisMonth': 0,
+            'members': 1,
+            'staff': 1,
+            'attendance': {
+              'present': 1,
+              'absent': 0,
+              'late': 0,
+              'excused': 0,
+              'total': 1
+            },
+            'fees': {
+              'charged': 1000,
+              'paid': 0,
+              'outstanding': 1000,
+              'overpaid': 0,
+              'charges': 1
+            },
+          }
+        };
       return {};
     }
 
@@ -282,12 +312,29 @@ void main() {
           ]
         };
       }
-      if (path.contains('/dashboard-summary')) return {'summary': {
-        'activeStudents': path.contains('school-2') ? 22 : 11,
-        'admissionsThisMonth': 0, 'members': 1, 'staff': 1,
-        'attendance': {'present': 1, 'absent': 0, 'late': 0, 'excused': 0, 'total': 1},
-        'fees': {'charged': 1000, 'paid': 0, 'outstanding': 1000, 'overpaid': 0, 'charges': 1},
-      }};
+      if (path.contains('/dashboard-summary'))
+        return {
+          'summary': {
+            'activeStudents': path.contains('school-2') ? 22 : 11,
+            'admissionsThisMonth': 0,
+            'members': 1,
+            'staff': 1,
+            'attendance': {
+              'present': 1,
+              'absent': 0,
+              'late': 0,
+              'excused': 0,
+              'total': 1
+            },
+            'fees': {
+              'charged': 1000,
+              'paid': 0,
+              'outstanding': 1000,
+              'overpaid': 0,
+              'charges': 1
+            },
+          }
+        };
       return {};
     }
 
@@ -583,11 +630,29 @@ void main() {
           }
         };
       }
-      if (path.contains('/dashboard-summary')) return {'summary': {
-        'activeStudents': 4, 'admissionsThisMonth': 1, 'members': 2, 'staff': 1,
-        'attendance': {'present': 3, 'absent': 1, 'late': 0, 'excused': 0, 'total': 4},
-        'fees': {'charged': 0, 'paid': 0, 'outstanding': 0, 'overpaid': 0, 'charges': 0},
-      }};
+      if (path.contains('/dashboard-summary'))
+        return {
+          'summary': {
+            'activeStudents': 4,
+            'admissionsThisMonth': 1,
+            'members': 2,
+            'staff': 1,
+            'attendance': {
+              'present': 3,
+              'absent': 1,
+              'late': 0,
+              'excused': 0,
+              'total': 4
+            },
+            'fees': {
+              'charged': 0,
+              'paid': 0,
+              'outstanding': 0,
+              'overpaid': 0,
+              'charges': 0
+            },
+          }
+        };
       return {'total': 0};
     }
 
@@ -714,7 +779,9 @@ void main() {
         };
       }
       if (path.endsWith('/workspace-billing/business/briefing-business')) {
-        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+        return {
+          'billing': {'locked': false, 'status': 'ACTIVE'}
+        };
       }
       if (path.endsWith('/dashboard')) {
         return {
@@ -799,7 +866,9 @@ void main() {
         };
       }
       if (path.contains('/workspace-billing/business/')) {
-        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+        return {
+          'billing': {'locked': false, 'status': 'ACTIVE'}
+        };
       }
       if (path.endsWith('/dashboard')) {
         return {
@@ -832,7 +901,9 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
 
-    expect(find.text('Your business is up to date. There are no urgent tasks to action.'),
+    expect(
+        find.text(
+            'Your business is up to date. There are no urgent tasks to action.'),
         findsOneWidget);
     expect(find.text('No scheduled tasks require immediate attention.'),
         findsOneWidget);
@@ -857,12 +928,15 @@ void main() {
         };
       }
       if (path.contains('/workspace-billing/business/')) {
-        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+        return {
+          'billing': {'locked': false, 'status': 'ACTIVE'}
+        };
       }
       if (path.endsWith('/dashboard')) {
         return {
           'metrics': {
-            'briefing': 'Review the pending supplier quotation and call the customer.',
+            'briefing':
+                'Review the pending supplier quotation and call the customer.',
           },
         };
       }
@@ -937,7 +1011,9 @@ void main() {
         };
       }
       if (path.contains('/workspace-billing/business/')) {
-        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+        return {
+          'billing': {'locked': false, 'status': 'ACTIVE'}
+        };
       }
       if (path.endsWith('/dashboard')) return {'metrics': {}};
       return {};
@@ -991,7 +1067,9 @@ void main() {
         };
       }
       if (path.contains('/workspace-billing/business/')) {
-        return {'billing': {'locked': false, 'status': 'ACTIVE'}};
+        return {
+          'billing': {'locked': false, 'status': 'ACTIVE'}
+        };
       }
       if (path.endsWith('/dashboard')) {
         return {
@@ -1002,8 +1080,18 @@ void main() {
             'openTasks': 2,
             'openCases': 1,
             'lowStockItems': [
-              {'id': 'item-1', 'name': 'Maize flour', 'stock': 2, 'lowStockAt': 5},
-              {'id': 'item-2', 'name': 'Cooking oil', 'stock': 1, 'lowStockAt': 4},
+              {
+                'id': 'item-1',
+                'name': 'Maize flour',
+                'stock': 2,
+                'lowStockAt': 5
+              },
+              {
+                'id': 'item-2',
+                'name': 'Cooking oil',
+                'stock': 1,
+                'lowStockAt': 4
+              },
             ],
           },
         };

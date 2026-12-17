@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/features/auth/data/remembered_login_store.dart';
+import 'package:chatify/features/auth/data/remembered_login_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

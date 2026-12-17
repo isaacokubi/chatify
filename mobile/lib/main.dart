@@ -37,9 +37,11 @@ import 'features/conversations/domain/conversation_helpers.dart';
 import 'features/payments/domain/payment_helpers.dart';
 import 'features/memories/domain/memory_candidate_extractor.dart';
 export 'core/network/api.dart' show Api, ApiException, normalizeKenyanPhone;
-export 'features/conversations/domain/conversation_helpers.dart' show mergeMessages, findReplyTarget, conversationPeerName;
+export 'features/conversations/domain/conversation_helpers.dart'
+    show mergeMessages, findReplyTarget, conversationPeerName;
 export 'features/payments/domain/payment_helpers.dart' show mergePayment;
-export 'features/memories/domain/memory_candidate_extractor.dart' show extractMemoryCandidatesLocally, memoryDateFromText;
+export 'features/memories/domain/memory_candidate_extractor.dart'
+    show extractMemoryCandidatesLocally, memoryDateFromText;
 
 part 'features/sparks/presentation/spark_widgets.dart';
 part 'features/app/presentation/app_state.dart';
@@ -1424,8 +1426,7 @@ class _AuthState extends State<Auth> {
   bool busy = false, hide = true;
   bool rememberEmail = true;
 
-  final RememberedLoginStore _rememberedLoginStore =
-      RememberedLoginStore();
+  final RememberedLoginStore _rememberedLoginStore = RememberedLoginStore();
 
   Future<void> _restoreRememberedEmail() async {
     final savedEmail = await _rememberedLoginStore.readEmail();
@@ -1615,188 +1616,190 @@ class _AuthState extends State<Auth> {
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
                   child: AutofillGroup(
                     child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          height: 56,
-                          width: 56,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF7C4DFF), Color(0xFF065F68)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            height: 56,
+                            width: 56,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF7C4DFF), Color(0xFF065F68)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x264F46E5),
+                                  blurRadius: 18,
+                                  offset: Offset(0, 8),
+                                ),
+                              ],
                             ),
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x264F46E5),
-                                blurRadius: 18,
-                                offset: Offset(0, 8),
+                            child: const Icon(
+                              Icons.forum_rounded,
+                              color: Colors.white,
+                              size: 28,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Chatify',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFF123B67),
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Chat. Remember. Let Go.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFF68788D),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          reg ? 'Create your account' : 'Welcome back',
+                          style: const TextStyle(
+                            color: Color(0xFF123B67),
+                            fontSize: 21,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.55,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          reg
+                              ? 'Join the conversation and keep what matters.'
+                              : 'Sign in to pick up where your conversations left off.',
+                          style: const TextStyle(
+                            color: Color(0xFF68788D),
+                            fontSize: 14,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (reg)
+                          TextField(
+                            controller: n,
+                            autofillHints: const [AutofillHints.name],
+                            textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(
+                              labelText: 'Full name',
+                              prefixIcon: Icon(Icons.person_outline_rounded),
+                            ),
+                          ),
+                        if (reg) const SizedBox(height: 10),
+                        if (reg)
+                          TextField(
+                            controller: mpesaPhone,
+                            keyboardType: TextInputType.phone,
+                            autofillHints: const [
+                              AutofillHints.telephoneNumber
+                            ],
+                            decoration: const InputDecoration(
+                              labelText: 'M-Pesa phone number',
+                              hintText: '0712345678 or 254712345678',
+                              helperText:
+                                  'Your default payment number. You can change it per request.',
+                              prefixIcon:
+                                  Icon(Icons.account_balance_wallet_outlined),
+                            ),
+                          ),
+                        if (reg) const SizedBox(height: 10),
+                        TextField(
+                          controller: e,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: const InputDecoration(
+                            labelText: 'Email address',
+                            prefixIcon: Icon(Icons.alternate_email_rounded),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: p,
+                          obscureText: hide,
+                          autofillHints: [
+                            reg
+                                ? AutofillHints.newPassword
+                                : AutofillHints.password,
+                          ],
+                          onSubmitted: (_) => submit(),
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
+                            suffixIcon: IconButton(
+                              tooltip: hide ? 'Show password' : 'Hide password',
+                              onPressed: () => setState(() => hide = !hide),
+                              icon: Icon(
+                                hide
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!reg)
+                          Row(
+                            children: [
+                              Checkbox(
+                                value: rememberEmail,
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                onChanged: busy
+                                    ? null
+                                    : (value) => setState(
+                                          () => rememberEmail = value ?? false,
+                                        ),
+                              ),
+                              const Expanded(
+                                child: Text(
+                                  'Remember email',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: busy ? null : recover,
+                                child: const Text('Forgot password?'),
                               ),
                             ],
                           ),
-                          child: const Icon(
-                            Icons.forum_rounded,
-                            color: Colors.white,
-                            size: 28,
+                        const SizedBox(height: 8),
+                        FilledButton(
+                          onPressed: busy ? null : submit,
+                          child: busy
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : Text(reg ? 'Create account' : 'Sign in'),
+                        ),
+                        const SizedBox(height: 0),
+                        const Divider(),
+                        const SizedBox(height: 2),
+                        TextButton(
+                          onPressed:
+                              busy ? null : () => setState(() => reg = !reg),
+                          child: Text(
+                            reg
+                                ? 'Already have an account? Sign in'
+                                : 'Create a new account',
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Chatify',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Color(0xFF123B67),
-                          fontSize: 30,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Chat. Remember. Let Go.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Color(0xFF68788D),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        reg ? 'Create your account' : 'Welcome back',
-                        style: const TextStyle(
-                          color: Color(0xFF123B67),
-                          fontSize: 21,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.55,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        reg
-                            ? 'Join the conversation and keep what matters.'
-                            : 'Sign in to pick up where your conversations left off.',
-                        style: const TextStyle(
-                          color: Color(0xFF68788D),
-                          fontSize: 14,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      if (reg)
-                        TextField(
-                          controller: n,
-                          autofillHints: const [AutofillHints.name],
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            labelText: 'Full name',
-                            prefixIcon: Icon(Icons.person_outline_rounded),
-                          ),
-                        ),
-                      if (reg) const SizedBox(height: 10),
-                      if (reg)
-                        TextField(
-                          controller: mpesaPhone,
-                          keyboardType: TextInputType.phone,
-                          autofillHints: const [AutofillHints.telephoneNumber],
-                          decoration: const InputDecoration(
-                            labelText: 'M-Pesa phone number',
-                            hintText: '0712345678 or 254712345678',
-                            helperText:
-                                'Your default payment number. You can change it per request.',
-                            prefixIcon:
-                                Icon(Icons.account_balance_wallet_outlined),
-                          ),
-                        ),
-                      if (reg) const SizedBox(height: 10),
-                      TextField(
-                        controller: e,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        decoration: const InputDecoration(
-                          labelText: 'Email address',
-                          prefixIcon: Icon(Icons.alternate_email_rounded),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: p,
-                        obscureText: hide,
-                        autofillHints: [
-                          reg
-                              ? AutofillHints.newPassword
-                              : AutofillHints.password,
-                        ],
-                        onSubmitted: (_) => submit(),
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline_rounded),
-                          suffixIcon: IconButton(
-                            tooltip: hide ? 'Show password' : 'Hide password',
-                            onPressed: () => setState(() => hide = !hide),
-                            icon: Icon(
-                              hide
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (!reg)
-                        Row(
-                          children: [
-                            Checkbox(
-                              value: rememberEmail,
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                              onChanged: busy
-                                  ? null
-                                  : (value) => setState(
-                                        () => rememberEmail = value ?? false,
-                                      ),
-                            ),
-                            const Expanded(
-                              child: Text(
-                                'Remember email',
-                                style: TextStyle(fontSize: 12),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: busy ? null : recover,
-                              child: const Text('Forgot password?'),
-                            ),
-                          ],
-                        ),
-                      const SizedBox(height: 8),
-                      FilledButton(
-                        onPressed: busy ? null : submit,
-                        child: busy
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : Text(reg ? 'Create account' : 'Sign in'),
-                      ),
-                      const SizedBox(height: 0),
-                      const Divider(),
-                      const SizedBox(height: 2),
-                      TextButton(
-                        onPressed:
-                            busy ? null : () => setState(() => reg = !reg),
-                        child: Text(
-                          reg
-                              ? 'Already have an account? Sign in'
-                              : 'Create a new account',
-                        ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   ),
                 ),
               ),

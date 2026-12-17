@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/core/network/api.dart';
+import 'package:chatify/core/network/api.dart';
 
 void main() {
   group('normalizeKenyanPhone', () {

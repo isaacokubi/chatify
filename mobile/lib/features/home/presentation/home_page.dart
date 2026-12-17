@@ -986,19 +986,23 @@ class _HomeState extends State<Home> {
               )),
               onViewStudents: (schoolId) =>
                   Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(initialSection: 5, initialSchoolId: schoolId),
+                builder: (_) => SchoolWorkspacePage(
+                    initialSection: 5, initialSchoolId: schoolId),
               )),
               onViewAttendance: (schoolId) =>
                   Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(initialSection: 6, initialSchoolId: schoolId),
+                builder: (_) => SchoolWorkspacePage(
+                    initialSection: 6, initialSchoolId: schoolId),
               )),
               onViewFees: (schoolId) =>
                   Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(initialSection: 2, initialSchoolId: schoolId),
+                builder: (_) => SchoolWorkspacePage(
+                    initialSection: 2, initialSchoolId: schoolId),
               )),
               onViewMembers: (schoolId) =>
                   Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(initialSection: 3, initialSchoolId: schoolId),
+                builder: (_) => SchoolWorkspacePage(
+                    initialSection: 3, initialSchoolId: schoolId),
               )),
             ),
             if (isAdmin) const AdminDashboard()

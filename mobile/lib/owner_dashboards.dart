@@ -115,7 +115,10 @@ class _OwnerSectionHeading extends StatelessWidget {
 
 class _OwnerActionTile extends StatelessWidget {
   const _OwnerActionTile(
-      {required this.icon, required this.title, required this.onTap, this.subtitle});
+      {required this.icon,
+      required this.title,
+      required this.onTap,
+      this.subtitle});
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -279,10 +282,10 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
         widget.apiCall('GET', '/api/schools/$id/dashboard-summary'),
         widget.apiCall('GET', '/api/schools/$id/operations'),
       ]);
-      final summary = Map<String, dynamic>.from(
-          dashboardResults[0]['summary'] ?? {});
-      final operations = Map<String, dynamic>.from(
-          dashboardResults[1]['operations'] ?? {});
+      final summary =
+          Map<String, dynamic>.from(dashboardResults[0]['summary'] ?? {});
+      final operations =
+          Map<String, dynamic>.from(dashboardResults[1]['operations'] ?? {});
       final attendance = Map<String, dynamic>.from(summary['attendance'] ?? {});
       final finance = Map<String, dynamic>.from(summary['fees'] ?? {});
       if (!mounted) return;
@@ -317,7 +320,8 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
     }
   }
 
-  Future<void> _reviewAdmission(Map<String, dynamic> application, String action) async {
+  Future<void> _reviewAdmission(
+      Map<String, dynamic> application, String action) async {
     final school = _school;
     if (school == null) return;
     final id = Uri.encodeComponent(school['id'].toString());
@@ -326,28 +330,60 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
       Map<String, dynamic> body = {'action': action};
       if (action == 'APPROVE') {
         final controller = TextEditingController();
-        final number = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
-          title: const Text('Approve admission'),
-          content: TextField(controller: controller, decoration: const InputDecoration(labelText:'Admission number')),
-          actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialog,controller.text.trim()),child:const Text('Approve'))],
-        ));
+        final number = await showDialog<String>(
+            context: context,
+            builder: (dialog) => AlertDialog(
+                  title: const Text('Approve admission'),
+                  content: TextField(
+                      controller: controller,
+                      decoration:
+                          const InputDecoration(labelText: 'Admission number')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialog),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        onPressed: () =>
+                            Navigator.pop(dialog, controller.text.trim()),
+                        child: const Text('Approve'))
+                  ],
+                ));
         if (number == null || number.isEmpty) return;
         body['admissionNumber'] = number;
       } else if (action == 'FOLLOW_UP') {
-        final controller = TextEditingController(text: application['followUpNote']?.toString() ?? '');
-        final note = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
-          title: const Text('Admission follow-up'),
-          content: TextField(controller: controller, maxLines:3, decoration: const InputDecoration(labelText:'Follow-up note')),
-          actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialog,controller.text.trim()),child:const Text('Save'))],
-        ));
+        final controller = TextEditingController(
+            text: application['followUpNote']?.toString() ?? '');
+        final note = await showDialog<String>(
+            context: context,
+            builder: (dialog) => AlertDialog(
+                  title: const Text('Admission follow-up'),
+                  content: TextField(
+                      controller: controller,
+                      maxLines: 3,
+                      decoration:
+                          const InputDecoration(labelText: 'Follow-up note')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialog),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        onPressed: () =>
+                            Navigator.pop(dialog, controller.text.trim()),
+                        child: const Text('Save'))
+                  ],
+                ));
         if (note == null) return;
         body['followUpNote'] = note;
-        body['followUpAt'] = DateTime.now().add(const Duration(days:2)).toIso8601String();
+        body['followUpAt'] =
+            DateTime.now().add(const Duration(days: 2)).toIso8601String();
       }
-      await widget.apiCall('PATCH','/api/schools/$id/admissions/$admissionId',body);
+      await widget.apiCall(
+          'PATCH', '/api/schools/$id/admissions/$admissionId', body);
       await _load(schoolId: school['id'].toString());
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(_ownerFriendlyError(error))));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_ownerFriendlyError(error))));
     }
   }
 
@@ -356,22 +392,28 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
     if (school == null) return;
     try {
       final id = Uri.encodeComponent(school['id'].toString());
-      final result = await widget.apiCall('GET', '/api/schools/$id/reports/$type');
+      final result =
+          await widget.apiCall('GET', '/api/schools/$id/reports/$type');
       final report = Map<String, dynamic>.from(result['report'] ?? {});
       final csv = report['csv']?.toString();
       if (csv == null || csv.isEmpty) throw Exception('The report is empty.');
       await FileSaver.instance.saveFile(
-        name: (report['filename']?.toString() ?? 'school-$type-report.csv').replaceAll('.csv', ''),
+        name: (report['filename']?.toString() ?? 'school-$type-report.csv')
+            .replaceAll('.csv', ''),
         bytes: utf8.encode(csv),
         fileExtension: 'csv',
       );
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${type[0].toUpperCase()}${type.substring(1)} report downloaded.')),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+                  '${type[0].toUpperCase()}${type.substring(1)} report downloaded.')),
+        );
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_ownerFriendlyError(error))),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_ownerFriendlyError(error))),
+        );
     }
   }
 
@@ -384,8 +426,10 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
     final name = school['name']?.toString().trim() ?? 'School';
     final code = school['code']?.toString().trim() ?? '';
     if (code.isEmpty) return;
-    final url = 'https://chatify-mobile.vercel.app/school/${Uri.encodeComponent(code)}';
-    await Share.share('View $name on Chatify\n$url\nSchool invitation code: $code');
+    final url =
+        'https://chatify-mobile.vercel.app/school/${Uri.encodeComponent(code)}';
+    await Share.share(
+        'View $name on Chatify\n$url\nSchool invitation code: $code');
   }
 
   Future<void> _payWorkspaceBilling(String billingType) async {
@@ -539,8 +583,12 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
-                          Expanded(child: Text(school['name']?.toString() ?? 'School',
-                              style: Theme.of(context).textTheme.headlineSmall)),
+                          Expanded(
+                              child: Text(
+                                  school['name']?.toString() ?? 'School',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall)),
                           IconButton(
                             tooltip: 'Share school profile',
                             onPressed: () => _shareSchool(school),
@@ -643,118 +691,220 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
                 const _OwnerSectionHeading('Financial position'),
                 LayoutBuilder(builder: (context, constraints) {
                   final columns = constraints.maxWidth >= 640 ? 3 : 1;
-                  String money(dynamic value) => NumberFormat('#,##0').format(_count(value));
+                  String money(dynamic value) =>
+                      NumberFormat('#,##0').format(_count(value));
                   return GridView.count(
-                    crossAxisCount: columns, shrinkWrap: true,
+                    crossAxisCount: columns,
+                    shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     childAspectRatio: columns == 1 ? 4.0 : 1.7,
-                    crossAxisSpacing: 8, mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
                     children: [
-                      _OwnerMetricCard(label: 'Fees charged · KSh', value: money(_finance['charged']), icon: Icons.receipt_long_outlined),
-                      _OwnerMetricCard(label: 'Confirmed paid · KSh', value: money(_finance['paid']), icon: Icons.verified_outlined),
-                      _OwnerMetricCard(label: 'Outstanding · KSh', value: money(_finance['outstanding']), icon: Icons.account_balance_wallet_outlined),
+                      _OwnerMetricCard(
+                          label: 'Fees charged · KSh',
+                          value: money(_finance['charged']),
+                          icon: Icons.receipt_long_outlined),
+                      _OwnerMetricCard(
+                          label: 'Confirmed paid · KSh',
+                          value: money(_finance['paid']),
+                          icon: Icons.verified_outlined),
+                      _OwnerMetricCard(
+                          label: 'Outstanding · KSh',
+                          value: money(_finance['outstanding']),
+                          icon: Icons.account_balance_wallet_outlined),
                     ],
                   );
                 }),
                 const _OwnerSectionHeading('Today’s attendance'),
-                Wrap(spacing: 8, runSpacing: 8, children: _attendanceToday.entries.map((entry) =>
-                  Chip(label: Text('${entry.key}: ${entry.value}'))).toList()),
+                Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _attendanceToday.entries
+                        .map((entry) =>
+                            Chip(label: Text('${entry.key}: ${entry.value}')))
+                        .toList()),
                 const _OwnerSectionHeading('Needs attention'),
                 const _OwnerSectionHeading('Pending admission applications'),
-                if ((_operations['pendingAdmissions'] as List? ?? const []).isEmpty)
-                  const ListTile(leading: Icon(Icons.inbox_outlined), title: Text('No pending admission applications')),
-                ...((_operations['pendingAdmissions'] as List? ?? const []).whereType<Map>().map((raw) => Map<String,dynamic>.from(raw)).map((application) => Card(
-                  child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
-                    Text(application['studentName']?.toString() ?? 'Applicant',style:const TextStyle(fontWeight:FontWeight.bold)),
-                    Text('Requested class: ${application['requestedClass'] ?? '—'}'),
-                    Text('Guardian: ${application['guardianName'] ?? '—'} · ${application['guardianPhone'] ?? '—'}'),
-                    Text(application['guardianEmail']?.toString() ?? ''),
-                    if ((application['notes']?.toString() ?? '').isNotEmpty) Text(application['notes'].toString()),
-                    if ((application['followUpNote']?.toString() ?? '').isNotEmpty) Text('Follow-up: ${application['followUpNote']}'),
-                    Wrap(spacing:8,children:[
-                      TextButton(onPressed:()=>_reviewAdmission(application,'FOLLOW_UP'),child:const Text('Follow up')),
-                      TextButton(onPressed:()=>_reviewAdmission(application,'REJECT'),child:const Text('Reject')),
-                      FilledButton(onPressed:()=>_reviewAdmission(application,'APPROVE'),child:const Text('Approve')),
-                    ]),
-                  ])),
-                ))),
-
+                if ((_operations['pendingAdmissions'] as List? ?? const [])
+                    .isEmpty)
+                  const ListTile(
+                      leading: Icon(Icons.inbox_outlined),
+                      title: Text('No pending admission applications')),
+                ...((_operations['pendingAdmissions'] as List? ?? const [])
+                    .whereType<Map>()
+                    .map((raw) => Map<String, dynamic>.from(raw))
+                    .map((application) => Card(
+                          child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                        application['studentName']
+                                                ?.toString() ??
+                                            'Applicant',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                    Text(
+                                        'Requested class: ${application['requestedClass'] ?? '—'}'),
+                                    Text(
+                                        'Guardian: ${application['guardianName'] ?? '—'} · ${application['guardianPhone'] ?? '—'}'),
+                                    Text(application['guardianEmail']
+                                            ?.toString() ??
+                                        ''),
+                                    if ((application['notes']?.toString() ?? '')
+                                        .isNotEmpty)
+                                      Text(application['notes'].toString()),
+                                    if ((application['followUpNote']
+                                                ?.toString() ??
+                                            '')
+                                        .isNotEmpty)
+                                      Text(
+                                          'Follow-up: ${application['followUpNote']}'),
+                                    Wrap(spacing: 8, children: [
+                                      TextButton(
+                                          onPressed: () => _reviewAdmission(
+                                              application, 'FOLLOW_UP'),
+                                          child: const Text('Follow up')),
+                                      TextButton(
+                                          onPressed: () => _reviewAdmission(
+                                              application, 'REJECT'),
+                                          child: const Text('Reject')),
+                                      FilledButton(
+                                          onPressed: () => _reviewAdmission(
+                                              application, 'APPROVE'),
+                                          child: const Text('Approve')),
+                                    ]),
+                                  ])),
+                        ))),
                 _OwnerActionTile(
                   icon: Icons.assignment_late_outlined,
                   title: 'Incomplete student records',
-                  subtitle: '${(_operations['incompleteStudents'] as List? ?? const []).length} pupils need guardian details',
+                  subtitle:
+                      '${(_operations['incompleteStudents'] as List? ?? const []).length} pupils need guardian details',
                   onTap: _openSchoolSection(widget.onViewStudents),
                 ),
                 _OwnerActionTile(
                   icon: Icons.event_busy_outlined,
                   title: 'Attendance registers to complete',
-                  subtitle: '${(_operations['classesMissingAttendance'] as List? ?? const []).length} classes have pupils without today’s register',
+                  subtitle:
+                      '${(_operations['classesMissingAttendance'] as List? ?? const []).length} classes have pupils without today’s register',
                   onTap: _openSchoolSection(widget.onViewAttendance),
                 ),
                 _OwnerActionTile(
                   icon: Icons.account_balance_wallet_outlined,
                   title: 'Outstanding pupil balances',
-                  subtitle: '${_count(_operations['balanceCount'])} pupils · KSh ${NumberFormat('#,##0').format(_count(_operations['balancesTotal']))}',
+                  subtitle:
+                      '${_count(_operations['balanceCount'])} pupils · KSh ${NumberFormat('#,##0').format(_count(_operations['balancesTotal']))}',
                   onTap: _openSchoolSection(widget.onViewFees),
                 ),
                 _OwnerActionTile(
                   icon: Icons.person_add_alt_1_outlined,
                   title: 'Membership requests',
-                  subtitle: '${_count(_operations['pendingMemberships'])} inactive staff or parent memberships',
+                  subtitle:
+                      '${_count(_operations['pendingMemberships'])} inactive staff or parent memberships',
                   onTap: _openSchoolSection(widget.onViewMembers),
                 ),
                 const _OwnerSectionHeading('Class fee collection'),
-                ...((_operations['classCollections'] as List? ?? const []).whereType<Map>().map((raw) => Map<String,dynamic>.from(raw)).map((item) => ListTile(
-                  dense:true, title:Text(item['className']?.toString() ?? 'Class'),
-                  subtitle:Text('Collected ${item['collectionRate'] ?? 0}% · KSh ${NumberFormat('#,##0').format(_count(item['paid']))} paid'),
-                  trailing:Text('KSh ${NumberFormat('#,##0').format(_count(item['outstanding']))} due'),
-                ))),
+                ...((_operations['classCollections'] as List? ?? const [])
+                    .whereType<Map>()
+                    .map((raw) => Map<String, dynamic>.from(raw))
+                    .map((item) => ListTile(
+                          dense: true,
+                          title: Text(item['className']?.toString() ?? 'Class'),
+                          subtitle: Text(
+                              'Collected ${item['collectionRate'] ?? 0}% · KSh ${NumberFormat('#,##0').format(_count(item['paid']))} paid'),
+                          trailing: Text(
+                              'KSh ${NumberFormat('#,##0').format(_count(item['outstanding']))} due'),
+                        ))),
                 const _OwnerSectionHeading('Monthly confirmed collections'),
-                ...((_operations['monthlyCollections'] as List? ?? const []).whereType<Map>().map((raw) => Map<String,dynamic>.from(raw)).map((item) => ListTile(
-                  dense:true, title:Text(item['month']?.toString() ?? ''),
-                  trailing:Text('KSh ${NumberFormat('#,##0').format(_count(item['confirmedAmount']))}'),
-                ))),
+                ...((_operations['monthlyCollections'] as List? ?? const [])
+                    .whereType<Map>()
+                    .map((raw) => Map<String, dynamic>.from(raw))
+                    .map((item) => ListTile(
+                          dense: true,
+                          title: Text(item['month']?.toString() ?? ''),
+                          trailing: Text(
+                              'KSh ${NumberFormat('#,##0').format(_count(item['confirmedAmount']))}'),
+                        ))),
                 const _OwnerSectionHeading('Overdue / outstanding balances'),
-                ...((_operations['overdueBalances'] as List? ?? const []).whereType<Map>().take(8).map((raw) => Map<String,dynamic>.from(raw)).map((item) => ListTile(
-                  dense:true, title:Text(item['name']?.toString() ?? 'Student'),
-                  subtitle:Text(item['className']?.toString() ?? ''),
-                  trailing:Text('KSh ${NumberFormat('#,##0').format(_count(item['balance']))}'),
-                ))),
+                ...((_operations['overdueBalances'] as List? ?? const [])
+                    .whereType<Map>()
+                    .take(8)
+                    .map((raw) => Map<String, dynamic>.from(raw))
+                    .map((item) => ListTile(
+                          dense: true,
+                          title: Text(item['name']?.toString() ?? 'Student'),
+                          subtitle: Text(item['className']?.toString() ?? ''),
+                          trailing: Text(
+                              'KSh ${NumberFormat('#,##0').format(_count(item['balance']))}'),
+                        ))),
                 const _OwnerSectionHeading('Recent school activity'),
                 ...((_operations['activity'] as List? ?? const [])
                     .whereType<Map>()
                     .map((item) => Map<String, dynamic>.from(item))
                     .take(8)
                     .map((item) => ListTile(
-                      dense: true,
-                      leading: Icon(item['type'] == 'payment' ? Icons.verified_outlined : Icons.school_outlined),
-                      title: Text(item['title']?.toString() ?? 'School update'),
-                      subtitle: Text(item['detail']?.toString() ?? ''),
-                    ))),
+                          dense: true,
+                          leading: Icon(item['type'] == 'payment'
+                              ? Icons.verified_outlined
+                              : Icons.school_outlined),
+                          title: Text(
+                              item['title']?.toString() ?? 'School update'),
+                          subtitle: Text(item['detail']?.toString() ?? ''),
+                        ))),
                 const _OwnerSectionHeading('Download reports'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  OutlinedButton.icon(onPressed: () => _downloadReport('students'), icon: const Icon(Icons.download_outlined), label: const Text('Students CSV')),
-                  OutlinedButton.icon(onPressed: () => _downloadReport('attendance'), icon: const Icon(Icons.download_outlined), label: const Text('Attendance CSV')),
-                  OutlinedButton.icon(onPressed: () => _downloadReport('fees'), icon: const Icon(Icons.download_outlined), label: const Text('Fees CSV')),
-                  OutlinedButton.icon(onPressed: () => _downloadReport('admissions'), icon: const Icon(Icons.download_outlined), label: const Text('Admissions CSV')),
+                  OutlinedButton.icon(
+                      onPressed: () => _downloadReport('students'),
+                      icon: const Icon(Icons.download_outlined),
+                      label: const Text('Students CSV')),
+                  OutlinedButton.icon(
+                      onPressed: () => _downloadReport('attendance'),
+                      icon: const Icon(Icons.download_outlined),
+                      label: const Text('Attendance CSV')),
+                  OutlinedButton.icon(
+                      onPressed: () => _downloadReport('fees'),
+                      icon: const Icon(Icons.download_outlined),
+                      label: const Text('Fees CSV')),
+                  OutlinedButton.icon(
+                      onPressed: () => _downloadReport('admissions'),
+                      icon: const Icon(Icons.download_outlined),
+                      label: const Text('Admissions CSV')),
                 ]),
                 const _OwnerSectionHeading('School operations'),
-                _OwnerActionTile(icon: Icons.groups_2_outlined, title: 'Students & admissions',
-                    subtitle: 'Register pupils, review active learners and manage transfers',
+                _OwnerActionTile(
+                    icon: Icons.groups_2_outlined,
+                    title: 'Students & admissions',
+                    subtitle:
+                        'Register pupils, review active learners and manage transfers',
                     onTap: _openSchoolSection(widget.onViewStudents)),
-                _OwnerActionTile(icon: Icons.fact_check_outlined, title: 'Attendance',
+                _OwnerActionTile(
+                    icon: Icons.fact_check_outlined,
+                    title: 'Attendance',
                     subtitle: 'Record and review daily class attendance',
                     onTap: _openSchoolSection(widget.onViewAttendance)),
-                _OwnerActionTile(icon: Icons.account_balance_wallet_outlined, title: 'Fees & balances',
-                    subtitle: 'Manage fee structures, charges and pupil balances',
+                _OwnerActionTile(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'Fees & balances',
+                    subtitle:
+                        'Manage fee structures, charges and pupil balances',
                     onTap: _openSchoolSection(widget.onViewFees)),
-                _OwnerActionTile(icon: Icons.receipt_long_outlined, title: 'Pupil fee receipts',
-                    subtitle: 'Review confirmed payments and open official receipts',
+                _OwnerActionTile(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Pupil fee receipts',
+                    subtitle:
+                        'Review confirmed payments and open official receipts',
                     onTap: widget.onViewReceipts ?? widget.onManage),
-                _OwnerActionTile(icon: Icons.badge_outlined, title: 'Staff & school members',
-                    subtitle: 'Invite staff, review roles and manage school membership',
+                _OwnerActionTile(
+                    icon: Icons.badge_outlined,
+                    title: 'Staff & school members',
+                    subtitle:
+                        'Invite staff, review roles and manage school membership',
                     onTap: _openSchoolSection(widget.onViewMembers)),
-                FilledButton.icon(onPressed: widget.onManage,
+                FilledButton.icon(
+                    onPressed: widget.onManage,
                     icon: const Icon(Icons.dashboard_customize_outlined),
                     label: const Text('Manage School Workspace')),
               ],
@@ -766,7 +916,6 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
   }
 }
 
-
 class _BusinessOwnerBriefingCard extends StatelessWidget {
   const _BusinessOwnerBriefingCard({
     required this.briefing,
@@ -777,18 +926,19 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
   final String currency;
 
   String _money(dynamic value) {
-    final amount = value is num ? value.toDouble() : double.tryParse('${value}') ?? 0;
+    final amount =
+        value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
     final candidate = currency.trim().toUpperCase();
     final code = RegExp(r'^[A-Z]{3}$').hasMatch(candidate) ? candidate : 'KES';
     return NumberFormat.currency(
       name: code,
-      symbol: code == 'KES' ? 'KSh ' : '${code} ',
+      symbol: code == 'KES' ? 'KSh ' : '$code ',
       decimalDigits: amount == amount.roundToDouble() ? 0 : 2,
     ).format(amount);
   }
 
   String _date(dynamic value) {
-    final parsed = value is DateTime ? value : DateTime.tryParse('${value}');
+    final parsed = value is DateTime ? value : DateTime.tryParse('$value');
     if (parsed == null) return 'Date not set';
     return DateFormat('EEE, d MMM · h:mm a').format(parsed.toLocal());
   }
@@ -816,7 +966,8 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
                 ),
               ]),
               const SizedBox(height: 10),
-              Text(message, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
+              Text(message,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
             ],
           ),
         ),
@@ -840,13 +991,13 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
     final generatedAt = data['generatedAt'];
     final hasUrgentWork = overdue > 0 || dueSoon > 0;
     final summary = overdue > 0
-        ? 'You have ${overdue} overdue ${overdue == 1 ? 'task' : 'tasks'} that need attention.'
+        ? 'You have $overdue overdue ${overdue == 1 ? 'task' : 'tasks'} that need attention.'
         : dueSoon > 0
-            ? '${dueSoon} ${dueSoon == 1 ? 'task is' : 'tasks are'} due within the next 24 hours.'
+            ? '$dueSoon ${dueSoon == 1 ? 'task is' : 'tasks are'} due within the next 24 hours.'
             : outstanding > 0
-                ? '${outstanding} ${outstanding == 1 ? 'document is' : 'documents are'} awaiting payment or a response.'
+                ? '$outstanding ${outstanding == 1 ? 'document is' : 'documents are'} awaiting payment or a response.'
                 : unresolved > 0
-                    ? '${unresolved} open support ${unresolved == 1 ? 'case needs' : 'cases need'} follow-up.'
+                    ? '$unresolved open support ${unresolved == 1 ? 'case needs' : 'cases need'} follow-up.'
                     : 'Your business is up to date. There are no urgent tasks to action.';
 
     Widget stat(String label, int value, IconData icon, Color tint) {
@@ -865,7 +1016,7 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${value}',
+                  Text('$value',
                       style: theme.textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w800)),
                   Text(label,
@@ -921,7 +1072,8 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
                 ),
                 if (hasUrgentWork)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                     decoration: BoxDecoration(
                       color: colors.errorContainer,
                       borderRadius: BorderRadius.circular(20),
@@ -950,10 +1102,22 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    SizedBox(width: width, child: stat('Overdue tasks', overdue, Icons.warning_amber_rounded, colors.error)),
-                    SizedBox(width: width, child: stat('Due in 24 hours', dueSoon, Icons.schedule_outlined, colors.tertiary)),
-                    SizedBox(width: width, child: stat('Outstanding documents', outstanding, Icons.description_outlined, colors.primary)),
-                    SizedBox(width: width, child: stat('Open support cases', unresolved, Icons.support_agent_outlined, colors.secondary)),
+                    SizedBox(
+                        width: width,
+                        child: stat('Overdue tasks', overdue,
+                            Icons.warning_amber_rounded, colors.error)),
+                    SizedBox(
+                        width: width,
+                        child: stat('Due in 24 hours', dueSoon,
+                            Icons.schedule_outlined, colors.tertiary)),
+                    SizedBox(
+                        width: width,
+                        child: stat('Outstanding documents', outstanding,
+                            Icons.description_outlined, colors.primary)),
+                    SizedBox(
+                        width: width,
+                        child: stat('Open support cases', unresolved,
+                            Icons.support_agent_outlined, colors.secondary)),
                   ],
                 );
               },
@@ -969,26 +1133,36 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.account_balance_wallet_outlined, color: colors.primary),
+                    Icon(Icons.account_balance_wallet_outlined,
+                        color: colors.primary),
                     const SizedBox(width: 10),
-                    Expanded(child: Text('Outstanding amount', style: theme.textTheme.bodyMedium)),
-                    Text(_money(amount), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                    Expanded(
+                        child: Text('Outstanding amount',
+                            style: theme.textTheme.bodyMedium)),
+                    Text(_money(amount),
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800)),
                   ],
                 ),
               ),
             ],
             const SizedBox(height: 14),
-            Text('Next actions', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            Text('Next actions',
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             if (actions.isEmpty)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.check_circle_outline, size: 18, color: colors.primary),
+                  Icon(Icons.check_circle_outline,
+                      size: 18, color: colors.primary),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text('No scheduled tasks require immediate attention.',
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4)),
+                    child: Text(
+                        'No scheduled tasks require immediate attention.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant, height: 1.4)),
                   ),
                 ],
               )
@@ -996,7 +1170,8 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
               ...actions.map((action) {
                 final title = action['title']?.toString().trim();
                 final dueAt = DateTime.tryParse('${action['dueAt'] ?? ''}');
-                final isOverdue = dueAt != null && dueAt.isBefore(DateTime.now());
+                final isOverdue =
+                    dueAt != null && dueAt.isBefore(DateTime.now());
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(
@@ -1012,12 +1187,18 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(title == null || title.isEmpty ? 'Untitled task' : title,
-                                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                            Text(
+                                title == null || title.isEmpty
+                                    ? 'Untitled task'
+                                    : title,
+                                style: theme.textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600)),
                             Text(
                               '${isOverdue ? 'Overdue · ' : 'Due · '}${_date(action['dueAt'])}',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: isOverdue ? colors.error : colors.onSurfaceVariant,
+                                color: isOverdue
+                                    ? colors.error
+                                    : colors.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -1033,7 +1214,6 @@ class _BusinessOwnerBriefingCard extends StatelessWidget {
     );
   }
 }
-
 
 typedef _BusinessProfileSave = Future<void> Function(
   Map<String, dynamic> payload,
@@ -1084,16 +1264,16 @@ class _BusinessProfileEditDialogState
     final organization = widget.organization;
     _fields = {
       'name': TextEditingController(text: '${organization['name'] ?? ''}'),
-      'description': TextEditingController(
-          text: '${organization['description'] ?? ''}'),
+      'description':
+          TextEditingController(text: '${organization['description'] ?? ''}'),
       'email': TextEditingController(text: '${organization['email'] ?? ''}'),
       'phone': TextEditingController(text: '${organization['phone'] ?? ''}'),
       'website':
           TextEditingController(text: '${organization['website'] ?? ''}'),
       'country':
           TextEditingController(text: '${organization['country'] ?? ''}'),
-      'currency': TextEditingController(
-          text: '${organization['currency'] ?? 'KES'}'),
+      'currency':
+          TextEditingController(text: '${organization['currency'] ?? 'KES'}'),
       'timezone': TextEditingController(
           text: '${organization['timezone'] ?? 'Africa/Nairobi'}'),
     };
@@ -1305,7 +1485,8 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
       // Profile details and billing status are independent reads. Fetch both
       // concurrently, while keeping the organization-list profile as a fallback.
       final profileAndBilling = await Future.wait([
-        widget.apiCall('GET', '/api/business/organizations/$id')
+        widget
+            .apiCall('GET', '/api/business/organizations/$id')
             .catchError((_) => <String, dynamic>{}),
         widget.apiCall('GET', '/api/workspace-billing/business/$id'),
       ]);
@@ -1317,8 +1498,8 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
         };
       }
       if (!mounted || requestId != _loadSequence) return;
-      final billing = Map<String, dynamic>.from(
-          profileAndBilling[1]['billing'] ?? {});
+      final billing =
+          Map<String, dynamic>.from(profileAndBilling[1]['billing'] ?? {});
       if (billing['locked'] == true) {
         if (mounted)
           setState(() {
@@ -1540,7 +1721,8 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
       'Open support cases': _metrics['openCases'] ?? 0,
       'Branches': (organization?['branches'] as List?)?.length ?? 0,
       'Low-stock items': _metrics['lowStockCount'] ??
-          (_metrics['lowStockItems'] as List?)?.length ?? 0,
+          (_metrics['lowStockItems'] as List?)?.length ??
+          0,
     };
     return Scaffold(
       appBar: AppBar(

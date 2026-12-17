@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/features/payments/domain/payment_helpers.dart';
+import 'package:chatify/features/payments/domain/payment_helpers.dart';
 
 void main() {
   group('mergePayment', () {
     test('inserts a new payment at the beginning', () {
       final result = mergePayment(
-        [{'paymentId': 'old'}],
+        [
+          {'paymentId': 'old'}
+        ],
         {'paymentId': 'new', 'status': 'PENDING'},
       );
 

@@ -467,13 +467,18 @@ class _SchoolPublicPageState extends State<SchoolPublicPage> {
   AppState get app => context.read<AppState>();
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   Future<void> _load() async {
     try {
-      final result = await app.api.call('GET',
-        '/api/schools/public/${Uri.encodeComponent(widget.code)}');
-      if (mounted) setState(() => school = Map<String, dynamic>.from(result['school'] ?? {}));
+      final result = await app.api.call(
+          'GET', '/api/schools/public/${Uri.encodeComponent(widget.code)}');
+      if (mounted)
+        setState(
+            () => school = Map<String, dynamic>.from(result['school'] ?? {}));
     } catch (e) {
       if (mounted) setState(() => error = friendlyErrorMessage(e));
     } finally {
@@ -486,75 +491,186 @@ class _SchoolPublicPageState extends State<SchoolPublicPage> {
     final profile = school;
     return Scaffold(
       appBar: AppBar(title: const Text('School profile')),
-      body: Center(child: ConstrainedBox(
+      body: Center(
+          child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620),
-        child: ListView(padding: const EdgeInsets.all(20), shrinkWrap: true, children: [
-          const SizedBox(height: 28),
-          const Icon(Icons.school_outlined, size: 64),
-          const SizedBox(height: 16),
-          if (loading) const LinearProgressIndicator(),
-          if (error != null) ...[
-            Text(error!, textAlign: TextAlign.center),
-            OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Try again')),
-          ],
-          if (!loading && error == null && profile != null) ...[
-            Text(profile['name']?.toString() ?? 'School', textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            const Text('Verified school on Chatify', textAlign: TextAlign.center),
-            const SizedBox(height: 20),
-            Card(child: ListTile(
-              leading: const Icon(Icons.confirmation_number_outlined),
-              title: const Text('School invitation code'),
-              subtitle: Text(profile['code']?.toString() ?? widget.code),
-            )),
-            if ((profile['county']?.toString() ?? '').isNotEmpty)
-              Card(child: ListTile(leading: const Icon(Icons.location_on_outlined), title: const Text('County'), subtitle: Text(profile['county'].toString()))),
-            if ((profile['officialPhone']?.toString() ?? '').isNotEmpty)
-              Card(child: ListTile(leading: const Icon(Icons.phone_outlined), title: const Text('Official phone'), subtitle: Text(profile['officialPhone'].toString()), onTap: () => launchUrl(Uri.parse('tel:${Uri.encodeComponent(profile['officialPhone'].toString())}')))),
-            if ((profile['officialEmail']?.toString() ?? '').isNotEmpty)
-              Card(child: ListTile(leading: const Icon(Icons.email_outlined), title: const Text('Official email'), subtitle: Text(profile['officialEmail'].toString()), onTap: () => launchUrl(Uri.parse('mailto:${Uri.encodeComponent(profile['officialEmail'].toString())}')))),
-            const SizedBox(height: 12),
-
-            if (app.user != null)
-              FilledButton.icon(
-                onPressed: () async {
-                  final name = TextEditingController();
-                  final requestedClass = TextEditingController();
-                  final phone = TextEditingController(text: app.user?['phone']?.toString() ?? '');
-                  final guardian = TextEditingController(text: app.user?['name']?.toString() ?? '');
-                  final email = TextEditingController(text: app.user?['email']?.toString() ?? '');
-                  final notes = TextEditingController();
-                  final formKey = GlobalKey<FormState>();
-                  final submitted = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-                    title: const Text('Apply for admission'),
-                    content: SizedBox(width:420, child: Form(key:formKey, child: SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-                      TextFormField(controller:name,decoration:const InputDecoration(labelText:'Learner full name'),validator:(v)=>(v??'').trim().isEmpty?'Required':null),
-                      TextFormField(controller:requestedClass,decoration:const InputDecoration(labelText:'Requested class / grade'),validator:(v)=>(v??'').trim().isEmpty?'Required':null),
-                      TextFormField(controller:guardian,decoration:const InputDecoration(labelText:'Guardian name')),
-                      TextFormField(controller:phone,decoration:const InputDecoration(labelText:'Guardian phone')),
-                      TextFormField(controller:email,decoration:const InputDecoration(labelText:'Guardian email')),
-                      TextFormField(controller:notes,maxLines:2,decoration:const InputDecoration(labelText:'Additional information')),
-                    ])))),
-                    actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialog,formKey.currentState?.validate() ?? false),child:const Text('Submit application'))],
-                  ));
-                  if (submitted == true) {
-                    try {
-                      await app.api.call('POST','/api/schools/${Uri.encodeComponent((profile['id'] ?? '').toString())}/admissions',{
-                        'studentName':name.text.trim(),'requestedClass':requestedClass.text.trim(),'guardianName':guardian.text.trim(),'guardianPhone':phone.text.trim(),'guardianEmail':email.text.trim(),'notes':notes.text.trim(),
-                      });
-                      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Admission application submitted. The school will follow up.')));
-                    } catch(error) {
-                      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(friendlyErrorMessage(error))));
-                    }
-                  }
-                  name.dispose(); requestedClass.dispose(); phone.dispose(); guardian.dispose(); email.dispose(); notes.dispose();
-                },
-                icon: const Icon(Icons.school_outlined), label: const Text('Apply for admission')),
-            const Text('To access student information, fees, attendance and school messages, sign in and request membership using an invitation from the school.',
-              textAlign: TextAlign.center),
-          ],
-        ]),
+        child: ListView(
+            padding: const EdgeInsets.all(20),
+            shrinkWrap: true,
+            children: [
+              const SizedBox(height: 28),
+              const Icon(Icons.school_outlined, size: 64),
+              const SizedBox(height: 16),
+              if (loading) const LinearProgressIndicator(),
+              if (error != null) ...[
+                Text(error!, textAlign: TextAlign.center),
+                OutlinedButton.icon(
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Try again')),
+              ],
+              if (!loading && error == null && profile != null) ...[
+                Text(profile['name']?.toString() ?? 'School',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineMedium),
+                const SizedBox(height: 8),
+                const Text('Verified school on Chatify',
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                Card(
+                    child: ListTile(
+                  leading: const Icon(Icons.confirmation_number_outlined),
+                  title: const Text('School invitation code'),
+                  subtitle: Text(profile['code']?.toString() ?? widget.code),
+                )),
+                if ((profile['county']?.toString() ?? '').isNotEmpty)
+                  Card(
+                      child: ListTile(
+                          leading: const Icon(Icons.location_on_outlined),
+                          title: const Text('County'),
+                          subtitle: Text(profile['county'].toString()))),
+                if ((profile['officialPhone']?.toString() ?? '').isNotEmpty)
+                  Card(
+                      child: ListTile(
+                          leading: const Icon(Icons.phone_outlined),
+                          title: const Text('Official phone'),
+                          subtitle: Text(profile['officialPhone'].toString()),
+                          onTap: () => launchUrl(Uri.parse(
+                              'tel:${Uri.encodeComponent(profile['officialPhone'].toString())}')))),
+                if ((profile['officialEmail']?.toString() ?? '').isNotEmpty)
+                  Card(
+                      child: ListTile(
+                          leading: const Icon(Icons.email_outlined),
+                          title: const Text('Official email'),
+                          subtitle: Text(profile['officialEmail'].toString()),
+                          onTap: () => launchUrl(Uri.parse(
+                              'mailto:${Uri.encodeComponent(profile['officialEmail'].toString())}')))),
+                const SizedBox(height: 12),
+                if (app.user != null)
+                  FilledButton.icon(
+                      onPressed: () async {
+                        final name = TextEditingController();
+                        final requestedClass = TextEditingController();
+                        final phone = TextEditingController(
+                            text: app.user?['phone']?.toString() ?? '');
+                        final guardian = TextEditingController(
+                            text: app.user?['name']?.toString() ?? '');
+                        final email = TextEditingController(
+                            text: app.user?['email']?.toString() ?? '');
+                        final notes = TextEditingController();
+                        final formKey = GlobalKey<FormState>();
+                        final submitted = await showDialog<bool>(
+                            context: context,
+                            builder: (dialog) => AlertDialog(
+                                  title: const Text('Apply for admission'),
+                                  content: SizedBox(
+                                      width: 420,
+                                      child: Form(
+                                          key: formKey,
+                                          child: SingleChildScrollView(
+                                              child: Column(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                TextFormField(
+                                                    controller: name,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                            labelText:
+                                                                'Learner full name'),
+                                                    validator: (v) =>
+                                                        (v ?? '').trim().isEmpty
+                                                            ? 'Required'
+                                                            : null),
+                                                TextFormField(
+                                                    controller: requestedClass,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                            labelText:
+                                                                'Requested class / grade'),
+                                                    validator: (v) =>
+                                                        (v ?? '').trim().isEmpty
+                                                            ? 'Required'
+                                                            : null),
+                                                TextFormField(
+                                                    controller: guardian,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                            labelText:
+                                                                'Guardian name')),
+                                                TextFormField(
+                                                    controller: phone,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                            labelText:
+                                                                'Guardian phone')),
+                                                TextFormField(
+                                                    controller: email,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                            labelText:
+                                                                'Guardian email')),
+                                                TextFormField(
+                                                    controller: notes,
+                                                    maxLines: 2,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                            labelText:
+                                                                'Additional information')),
+                                              ])))),
+                                  actions: [
+                                    TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(dialog, false),
+                                        child: const Text('Cancel')),
+                                    FilledButton(
+                                        onPressed: () => Navigator.pop(
+                                            dialog,
+                                            formKey.currentState?.validate() ??
+                                                false),
+                                        child: const Text('Submit application'))
+                                  ],
+                                ));
+                        if (submitted == true) {
+                          try {
+                            await app.api.call(
+                                'POST',
+                                '/api/schools/${Uri.encodeComponent((profile['id'] ?? '').toString())}/admissions',
+                                {
+                                  'studentName': name.text.trim(),
+                                  'requestedClass': requestedClass.text.trim(),
+                                  'guardianName': guardian.text.trim(),
+                                  'guardianPhone': phone.text.trim(),
+                                  'guardianEmail': email.text.trim(),
+                                  'notes': notes.text.trim(),
+                                });
+                            if (context.mounted)
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'Admission application submitted. The school will follow up.')));
+                          } catch (error) {
+                            if (context.mounted)
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content:
+                                          Text(friendlyErrorMessage(error))));
+                          }
+                        }
+                        name.dispose();
+                        requestedClass.dispose();
+                        phone.dispose();
+                        guardian.dispose();
+                        email.dispose();
+                        notes.dispose();
+                      },
+                      icon: const Icon(Icons.school_outlined),
+                      label: const Text('Apply for admission')),
+                const Text(
+                    'To access student information, fees, attendance and school messages, sign in and request membership using an invitation from the school.',
+                    textAlign: TextAlign.center),
+              ],
+            ]),
       )),
     );
   }
@@ -939,8 +1055,8 @@ class _StorefrontPageState extends State<StorefrontPage> {
             tooltip: 'Share store',
             onPressed: () {
               final name = storefront['name']?.toString() ?? 'Our store';
-              final website = _externalWebsiteUri(
-                  storefront['website']?.toString() ?? '');
+              final website =
+                  _externalWebsiteUri(storefront['website']?.toString() ?? '');
               final message = StringBuffer(
                   'Visit $name on Chatify: ${_publicStorefrontUrl(widget.slug)}');
               if (website != null) message.write('\nOur website: $website');
@@ -991,8 +1107,8 @@ class _StorefrontPageState extends State<StorefrontPage> {
                           websiteUri,
                           mode: LaunchMode.externalApplication,
                         ),
-                        style: TextButton.styleFrom(
-                            foregroundColor: Colors.white),
+                        style:
+                            TextButton.styleFrom(foregroundColor: Colors.white),
                         icon: const Icon(Icons.language_outlined),
                         label: const Text('Visit our website'),
                       ),

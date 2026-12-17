@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/features/memories/domain/memory_candidate_extractor.dart';
+import 'package:chatify/features/memories/domain/memory_candidate_extractor.dart';
 
 void main() {
   group('memory candidate extraction', () {

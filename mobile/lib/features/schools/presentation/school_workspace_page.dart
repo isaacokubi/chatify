@@ -1,7 +1,8 @@
 part of '../../../main.dart';
 
 class SchoolWorkspacePage extends StatefulWidget {
-  const SchoolWorkspacePage({super.key, this.initialSection = 0, this.initialSchoolId});
+  const SchoolWorkspacePage(
+      {super.key, this.initialSection = 0, this.initialSchoolId});
   final int initialSection;
   final String? initialSchoolId;
   @override
@@ -214,8 +215,11 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
         // Existing school access remains usable if verification-request listing is unavailable.
       }
       if (schoolId == null && schools.isNotEmpty) {
-        final preferred = schools.where((school) =>
-            school is Map && school['id']?.toString() == widget.initialSchoolId).toList();
+        final preferred = schools
+            .where((school) =>
+                school is Map &&
+                school['id']?.toString() == widget.initialSchoolId)
+            .toList();
         _selectSchool(Map<String, dynamic>.from(
             preferred.isNotEmpty ? preferred.first : schools.first));
       }
@@ -572,8 +576,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
         recordTotal =
             (results[0]['total'] as num?)?.toInt() ?? feeStructures.length;
       } else if (section == 2 || section == 8) {
-        final feesResult =
-            await app.api.call('GET', '/api/schools/$id/fees$pageQuery${schoolSearchQuery.trim().isEmpty ? '' : '&q=${Uri.encodeQueryComponent(schoolSearchQuery.trim())}'}');
+        final feesResult = await app.api.call('GET',
+            '/api/schools/$id/fees$pageQuery${schoolSearchQuery.trim().isEmpty ? '' : '&q=${Uri.encodeQueryComponent(schoolSearchQuery.trim())}'}');
         Map<String, dynamic> studentResult = {};
         try {
           // The roster is useful for fee filters and parent student selection,
@@ -648,8 +652,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
           feeStudent.text = feeStudentName;
         }
       } else if (section == 3 && role != 'parent') {
-        final r =
-            await app.api.call('GET', '/api/schools/$id/members?page=$recordPage&limit=$_recordPageSize&includeInactive=true');
+        final r = await app.api.call('GET',
+            '/api/schools/$id/members?page=$recordPage&limit=$_recordPageSize&includeInactive=true');
         members = List<dynamic>.from(r['members'] ?? []);
         recordTotal = (r['total'] as num?)?.toInt() ?? 0;
       } else if (section == 5 || section == 6 || section == 7) {
@@ -1095,18 +1099,26 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
   Future<void> searchSchoolDirectory() async {
     final query = schoolDirectoryQuery.text.trim();
     if (query.length < 2) {
-      setState(() { schoolDirectoryResults = []; error = 'Enter at least two letters to search verified schools.'; });
+      setState(() {
+        schoolDirectoryResults = [];
+        error = 'Enter at least two letters to search verified schools.';
+      });
       return;
     }
-    setState(() { schoolDirectoryLoading = true; schoolDirectoryHasSearched = true; schoolDirectoryResults = []; });
+    setState(() {
+      schoolDirectoryLoading = true;
+      schoolDirectoryHasSearched = true;
+      schoolDirectoryResults = [];
+    });
     try {
-      final result = await app.api.call('GET',
-        '/api/schools/directory?q=${Uri.encodeQueryComponent(query)}');
+      final result = await app.api.call(
+          'GET', '/api/schools/directory?q=${Uri.encodeQueryComponent(query)}');
       if (!mounted) return;
       setState(() {
         schoolDirectoryResults = List<Map<String, dynamic>>.from(
-          (result['schools'] as List? ?? const []).whereType<Map>()
-            .map((s) => Map<String, dynamic>.from(s)));
+            (result['schools'] as List? ?? const [])
+                .whereType<Map>()
+                .map((s) => Map<String, dynamic>.from(s)));
       });
     } catch (e) {
       if (mounted) setState(() => error = friendlyErrorMessage(e));
@@ -1137,8 +1149,12 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
       joinStaffCode.clear();
       studentNames.clear();
       await loadSchools();
-      if (joined['member'] is Map && joined['member']['active'] == false && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(joined['message']?.toString() ?? 'Membership request submitted for school approval.')));
+      if (joined['member'] is Map &&
+          joined['member']['active'] == false &&
+          mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(joined['message']?.toString() ??
+                'Membership request submitted for school approval.')));
       }
       final joinedId =
           (joined['school'] is Map) ? joined['school']['id']?.toString() : null;
@@ -2250,7 +2266,8 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                           const Text('Find your school',
                               style: TextStyle(fontWeight: FontWeight.bold)),
                           const SizedBox(height: 6),
-                          const Text('Search verified schools by name. Finding a school does not grant access; membership still requires an invitation.'),
+                          const Text(
+                              'Search verified schools by name. Finding a school does not grant access; membership still requires an invitation.'),
                           const SizedBox(height: 8),
                           TextField(
                             controller: schoolDirectoryQuery,
@@ -2261,32 +2278,43 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                               prefixIcon: const Icon(Icons.search),
                               suffixIcon: IconButton(
                                 tooltip: 'Search schools',
-                                onPressed: schoolDirectoryLoading ? null : searchSchoolDirectory,
+                                onPressed: schoolDirectoryLoading
+                                    ? null
+                                    : searchSchoolDirectory,
                                 icon: schoolDirectoryLoading
-                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                                  : const Icon(Icons.arrow_forward),
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2))
+                                    : const Icon(Icons.arrow_forward),
                               ),
                               border: const OutlineInputBorder(),
                             ),
                           ),
                           if (schoolDirectoryResults.isNotEmpty)
                             ...schoolDirectoryResults.map((school) => ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const CircleAvatar(child: Icon(Icons.school_outlined)),
-                              title: Text(school['name']?.toString() ?? 'School'),
-                              subtitle: Text('Code: ${school['code'] ?? ''}'),
-                              trailing: const Icon(Icons.add_link),
-                              onTap: () => setState(() {
-                                joinSchoolCode.text = school['code']?.toString() ?? '';
-                              }),
-                            )),
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const CircleAvatar(
+                                      child: Icon(Icons.school_outlined)),
+                                  title: Text(
+                                      school['name']?.toString() ?? 'School'),
+                                  subtitle:
+                                      Text('Code: ${school['code'] ?? ''}'),
+                                  trailing: const Icon(Icons.add_link),
+                                  onTap: () => setState(() {
+                                    joinSchoolCode.text =
+                                        school['code']?.toString() ?? '';
+                                  }),
+                                )),
                           if (schoolDirectoryHasSearched &&
                               schoolDirectoryResults.isEmpty &&
                               schoolDirectoryQuery.text.trim().length >= 2 &&
                               !schoolDirectoryLoading)
                             const Padding(
                               padding: EdgeInsets.symmetric(vertical: 8),
-                              child: Text('No verified schools found. You can still join with an invitation code below.'),
+                              child: Text(
+                                  'No verified schools found. You can still join with an invitation code below.'),
                             ),
                           const Divider(height: 24),
                           const Text('Or join with an invitation code',
@@ -3559,7 +3587,11 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                         DataCell(Text((member['studentNames'] is List
                             ? (member['studentNames'] as List).join(', ')
                             : '—'))),
-                        DataCell(Text(member['membershipStatus'] == 'PENDING' ? 'Pending approval' : (member['active'] == true ? 'Active' : 'Deactivated'))),
+                        DataCell(Text(member['membershipStatus'] == 'PENDING'
+                            ? 'Pending approval'
+                            : (member['active'] == true
+                                ? 'Active'
+                                : 'Deactivated'))),
                         if (isAdmin)
                           DataCell(
                               Row(mainAxisSize: MainAxisSize.min, children: [
@@ -3573,22 +3605,54 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                               tooltip: 'Manage role and access',
                               onSelected: (action) async {
                                 try {
-                                  if (action == 'deactivate' || action == 'activate') {
-                                    await app.api.call('PATCH','/api/schools/$id/members/$id',{'active':action == 'activate'});
-                                  } else if (action == 'make_staff' || action == 'make_parent') {
-                                    final role = action == 'make_staff' ? 'staff' : 'parent';
-                                    final designation = role == 'staff' ? 'Teacher' : '';
-                                    await app.api.call('PATCH','/api/schools/$id/members/$id',{'role':role,'staffDesignation':designation});
+                                  if (action == 'deactivate' ||
+                                      action == 'activate') {
+                                    await app.api.call(
+                                        'PATCH',
+                                        '/api/schools/$id/members/$id',
+                                        {'active': action == 'activate'});
+                                  } else if (action == 'make_staff' ||
+                                      action == 'make_parent') {
+                                    final role = action == 'make_staff'
+                                        ? 'staff'
+                                        : 'parent';
+                                    final designation =
+                                        role == 'staff' ? 'Teacher' : '';
+                                    await app.api.call('PATCH',
+                                        '/api/schools/$id/members/$id', {
+                                      'role': role,
+                                      'staffDesignation': designation
+                                    });
                                   }
                                   await loadSection();
-                                } catch(error) {
-                                  if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(friendlyErrorMessage(error))));
+                                } catch (error) {
+                                  if (context.mounted)
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                            content: Text(
+                                                friendlyErrorMessage(error))));
                                 }
                               },
                               itemBuilder: (_) => [
-                                if(member['active'] == true) const PopupMenuItem(value:'deactivate',child:Text('Deactivate access')) else PopupMenuItem(value:'activate',child:Text(member['membershipStatus'] == 'PENDING' ? 'Approve membership' : 'Reactivate access')),
-                                if(member['role'] == 'parent') const PopupMenuItem(value:'make_staff',child:Text('Change role to staff')),
-                                if(member['role'] == 'staff') const PopupMenuItem(value:'make_parent',child:Text('Change role to parent')),
+                                if (member['active'] == true)
+                                  const PopupMenuItem(
+                                      value: 'deactivate',
+                                      child: Text('Deactivate access'))
+                                else
+                                  PopupMenuItem(
+                                      value: 'activate',
+                                      child: Text(member['membershipStatus'] ==
+                                              'PENDING'
+                                          ? 'Approve membership'
+                                          : 'Reactivate access')),
+                                if (member['role'] == 'parent')
+                                  const PopupMenuItem(
+                                      value: 'make_staff',
+                                      child: Text('Change role to staff')),
+                                if (member['role'] == 'staff')
+                                  const PopupMenuItem(
+                                      value: 'make_parent',
+                                      child: Text('Change role to parent')),
                               ],
                             ),
                             IconButton(

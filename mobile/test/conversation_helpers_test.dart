@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/features/conversations/domain/conversation_helpers.dart';
+import 'package:chatify/features/conversations/domain/conversation_helpers.dart';
 
 void main() {
   group('conversation helpers', () {
@@ -25,7 +25,8 @@ void main() {
       ];
 
       expect(findReplyTarget(messages, 'message-1')?['text'], 'original');
-      expect(findReplyTarget(messages, {'_id': 'message-1'})?['text'], 'original');
+      expect(
+          findReplyTarget(messages, {'_id': 'message-1'})?['text'], 'original');
       expect(findReplyTarget(messages, 'missing'), isNull);
     });
 
