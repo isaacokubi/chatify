@@ -1330,7 +1330,7 @@ String friendlyErrorMessage(Object error, {String fallback = 'Something went wro
   final raw = error is ApiException ? error.message : error.toString();
   final message = raw.replaceFirst(RegExp(r'^(Exception|StateError):\s*'), '').trim();
   final lower = message.toLowerCase();
-  if (error is TimeoutException ||
+  final offline = error is TimeoutException ||
       lower.contains('socketexception') ||
       lower.contains('clientexception') ||
       lower.contains('failed host lookup') ||
@@ -1341,11 +1341,20 @@ String friendlyErrorMessage(Object error, {String fallback = 'Something went wro
       lower.contains('handshakeexception') ||
       lower.contains('network request failed') ||
       lower.contains('xmlhttprequest error') ||
-      lower.contains('timed out')) {
-    return 'Connect to the internet or Wi-Fi to continue.';
-  }
+      lower.contains('failed to fetch') ||
+      lower.contains('connectionerror') ||
+      lower.contains('networkerror') ||
+      lower.contains('connection lost') ||
+      lower.contains('connection terminated') ||
+      lower.contains('no internet') ||
+      lower.contains('internet connection') ||
+      lower.contains('errno = 101') ||
+      lower.contains('errno = 113') ||
+      lower.contains('timed out') ||
+      lower.contains('timeout');
+  if (offline) return 'Connect to the internet or switch on Wi-Fi to continue.';
   if (error is ApiException) {
-    if (error.statusCode == 408) return 'Connect to the internet or Wi-Fi to continue.';
+    if (error.statusCode == 408) return 'Connect to the internet or switch on Wi-Fi to continue.';
     if (error.statusCode == 401) return 'Your session has expired. Please sign in again.';
     if (error.statusCode == 403) return 'You don’t have permission to do that.';
     if (error.statusCode == 404) return 'This information is not available.';
@@ -1357,7 +1366,9 @@ String friendlyErrorMessage(Object error, {String fallback = 'Something went wro
       lower.contains('http ') ||
       lower.contains('api returned') ||
       lower.contains('exception') ||
-      lower.contains('stack trace')) {
+      lower.contains('stack trace') ||
+      lower.contains('socket') ||
+      lower.contains('handshake')) {
     return fallback;
   }
   if (message.isEmpty || message.length > 180) return fallback;
@@ -5417,10 +5428,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         style: theme.textTheme.titleLarge?.copyWith(
                             color: Colors.white, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text(
-                        'Communication, business activity, accounts and payment operations.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: .9))),
                     if (refreshedAt != null) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -5486,9 +5493,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 style: theme.textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text(
-                'Live counts from Chatify records. “Active” means an enabled account, not an online presence.',
-                style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
             GridView.count(
               crossAxisCount: screenWidth > 1100
@@ -7875,8 +7879,6 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
             const Text('School workspace',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            const Text(
-                'Admissions, attendance, academic records, parent communication, conferences and fee management. M-Pesa remains pending until the school merchant credentials are configured.'),
             const SizedBox(height: 14),
             Card(
                 child: Padding(
@@ -7887,9 +7889,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                           const Text('Join a school workspace',
                               style: TextStyle(fontWeight: FontWeight.bold)),
                           const SizedBox(height: 8),
-                          field(joinSchoolCode, 'School invite code',
-                              hint:
-                                  'Ask the school administrator for its code'),
+                          field(joinSchoolCode, 'School invite code'),
                           DropdownButtonFormField<String>(
                               initialValue: memberRole,
                               decoration: const InputDecoration(
@@ -7934,13 +7934,9 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                               onChanged: (value) => setState(
                                   () => staffDesignation = value ?? 'Teacher'),
                             ),
-                            field(joinStaffCode, 'Staff invitation code',
-                                hint:
-                                    'Separate code supplied by the school administrator'),
+                            field(joinStaffCode, 'Staff invitation code'),
                           ],
-                          field(studentNames, 'Linked student name(s)',
-                              hint:
-                                  'Enter exact registered names, separated by commas'),
+                          field(studentNames, 'Linked student name(s)'),
                           actionButton('Join school', joinSchool,
                               icon: Icons.group_add),
                         ]))),
@@ -7989,12 +7985,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                           color: Theme.of(context).colorScheme.secondary,
                           fontWeight: FontWeight.w600))),
             ...[
-              Card(
-                  child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                          'Create a school workspace request. Parents, staff, and other users can submit a school for verification. Chatify verifies the school before activating its workspace. Only submit details for a school you are authorized to represent.'))),
-              field(schoolName, 'Official school name'),
+field(schoolName, 'Official school name'),
               field(schoolCode, 'Proposed unique school code',
                   hint: 'e.g. NAIROBI-PRI'),
               field(schoolCounty, 'County where the school is located'),
@@ -10708,8 +10699,7 @@ class _HomeState extends State<Home> {
     if (chats.isEmpty) {
       return const Empty(
           icon: Icons.forum_outlined,
-          title: 'No conversations',
-          subtitle: 'Search Contacts to start a chat.');
+          title: 'No conversations');
     }
     return RefreshIndicator(
       onRefresh: loadChats,
@@ -11036,8 +11026,7 @@ class _HomeState extends State<Home> {
           onSubmitted: (_) => searchPhone(),
           decoration: InputDecoration(
             labelText: 'Find by phone number',
-            hintText: 'Type a number, e.g. 0712 or +254712',
-            prefixIcon: const Icon(Icons.phone),
+prefixIcon: const Icon(Icons.phone),
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(
               tooltip: 'Search phone number',
@@ -11107,8 +11096,7 @@ class _HomeState extends State<Home> {
           onChanged: search,
           decoration: const InputDecoration(
             labelText: 'Search by user name or email',
-            hintText: 'Type at least 2 letters',
-            prefixIcon: Icon(Icons.person_search),
+prefixIcon: Icon(Icons.person_search),
             border: OutlineInputBorder(),
           ),
         ),
@@ -15975,7 +15963,6 @@ class _ProfileState extends State<Profile> {
             ? Icons.dark_mode_outlined
             : Icons.light_mode_outlined),
         title: const Text('Dark mode'),
-        subtitle: const Text('Use a darker, low-glare appearance'),
       ),
       Card(
         key: const ValueKey('profile-encryption-card'),
@@ -15991,7 +15978,6 @@ class _ProfileState extends State<Profile> {
                 const Expanded(child: Text('Encryption & key recovery', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
               ]),
               const SizedBox(height: 8),
-              const Text('Encryption keys and device transfer.'),
               const SizedBox(height: 10),
               SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: exportEncryptionKey, icon: const Icon(Icons.ios_share), label: const Text('Transfer key from this device'))),
               SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: importEncryptionKey, icon: const Icon(Icons.key), label: const Text('Restore key on this device'))),
@@ -16009,8 +15995,6 @@ class _ProfileState extends State<Profile> {
       const Text('Default M-Pesa number',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 6),
-      const Text(
-          'Set this for your existing account. Chatify will prefill it when you send or receive payment requests. You can still change either number on an individual request.'),
       const SizedBox(height: 10),
       TextField(
           controller: phone,
@@ -16018,14 +16002,6 @@ class _ProfileState extends State<Profile> {
           decoration: InputDecoration(
               labelText: 'M-Pesa phone number',
               hintText: '0712345678 or 254712345678',
-              helperText: (context
-                          .watch<AppState>()
-                          .user?['phone']
-                          ?.toString()
-                          .isNotEmpty ??
-                      false)
-                  ? 'Saved default: ${context.watch<AppState>().user?['phone']}'
-                  : 'No default saved yet — add your number below.',
               border: const OutlineInputBorder())),
       const SizedBox(height: 8),
       OutlinedButton.icon(
@@ -19248,13 +19224,6 @@ class _BusinessHubState extends State<BusinessHub> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.storefront_outlined, size: 56),
                 const SizedBox(height: 12),
-                Text('Turn conversations into business',
-                    style: Theme.of(context).textTheme.titleLarge,
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 8),
-                const Text(
-                    'Create a workspace to manage customers, products, quotations and follow-ups alongside your conversations.',
-                    textAlign: TextAlign.center),
                 const SizedBox(height: 18),
                 FilledButton.icon(
                     onPressed: createOrganization,

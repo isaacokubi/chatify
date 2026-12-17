@@ -8,21 +8,29 @@ void main() {
     test('network and timeout failures give a clear connection instruction', () {
       expect(
         friendlyErrorMessage(Exception('SocketException: Failed host lookup')),
-        'Connect to the internet or Wi-Fi to continue.',
+        'Connect to the internet or switch on Wi-Fi to continue.',
       );
       expect(
         friendlyErrorMessage(TimeoutException('request timed out')),
-        'Connect to the internet or Wi-Fi to continue.',
+        'Connect to the internet or switch on Wi-Fi to continue.',
       );
       expect(
         friendlyErrorMessage(Exception('XMLHttpRequest error')),
-        'Connect to the internet or Wi-Fi to continue.',
+        'Connect to the internet or switch on Wi-Fi to continue.',
+      );
+      expect(
+        friendlyErrorMessage(Exception('Failed to fetch')),
+        'Connect to the internet or switch on Wi-Fi to continue.',
+      );
+      expect(
+        friendlyErrorMessage(Exception('NetworkError when attempting to fetch resource')),
+        'Connect to the internet or switch on Wi-Fi to continue.',
       );
     });
 
     test('HTTP authorization and service errors are user friendly', () {
       expect(friendlyErrorMessage(const ApiException(408, 'request timed out')),
-          'Connect to the internet or Wi-Fi to continue.');
+          'Connect to the internet or switch on Wi-Fi to continue.');
       expect(friendlyErrorMessage(const ApiException(401, 'Unauthorized')),
           'Your session has expired. Please sign in again.');
       expect(friendlyErrorMessage(const ApiException(403, 'Forbidden')),

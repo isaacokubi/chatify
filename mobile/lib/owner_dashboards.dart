@@ -12,8 +12,8 @@ T? _firstOrNull<T>(Iterable<T> values) {
 }
 String _ownerFriendlyError(Object error) {
   final message = error.toString().toLowerCase();
-  if (message.contains('socketexception') || message.contains('clientexception') || message.contains('failed host lookup') || message.contains('connection refused') || message.contains('network is unreachable') || message.contains('no route to host') || message.contains('connection aborted') || message.contains('timeout') || message.contains('timed out') || message.contains('408') || message.contains('handshakeexception')) {
-    return 'Connect to the internet or Wi-Fi to continue.';
+  if (message.contains('socketexception') || message.contains('clientexception') || message.contains('failed host lookup') || message.contains('connection refused') || message.contains('network is unreachable') || message.contains('no route to host') || message.contains('connection aborted') || message.contains('timeout') || message.contains('timed out') || message.contains('408') || message.contains('handshakeexception') || message.contains('failed to fetch') || message.contains('connectionerror') || message.contains('networkerror') || message.contains('connection lost') || message.contains('connection terminated') || message.contains('no internet') || message.contains('timed out')) {
+    return 'Connect to the internet or switch on Wi-Fi to continue.';
   }
   if (message.contains('401')) return 'Your session has expired. Please sign in again.';
   if (message.contains('403')) return 'You don’t have permission to do that.';
@@ -291,7 +291,7 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(12, 12, 12, MediaQuery.paddingOf(context).bottom + 20),
           children: [
             if (_loading) const LinearProgressIndicator(),
             if (_error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline), title: const Text('Could not load school overview'), subtitle: Text(_error!))),
@@ -357,12 +357,12 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
               Text('School overview', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               LayoutBuilder(builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 720 ? 4 : constraints.maxWidth >= 440 ? 2 : 1;
+                final columns = constraints.maxWidth >= 720 ? 4 : 2;
                 return GridView.count(
                   crossAxisCount: columns,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: columns == 1 ? 3.2 : 1.55,
+                  childAspectRatio: 1.45,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
                   children: _metrics.entries.map((entry) => _OwnerMetricCard(
@@ -655,12 +655,12 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
               Text('Business overview', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               LayoutBuilder(builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 900 ? 4 : constraints.maxWidth >= 560 ? 3 : constraints.maxWidth >= 360 ? 2 : 1;
+                final columns = constraints.maxWidth >= 900 ? 4 : constraints.maxWidth >= 560 ? 3 : 2;
                 return GridView.count(
                   crossAxisCount: columns,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: 1.65,
+                  childAspectRatio: constraints.maxWidth < 400 ? 1.35 : 1.55,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
                   children: values.entries.map((entry) => _OwnerMetricCard(
@@ -671,8 +671,6 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                 );
               }),
               const _OwnerSectionHeading('Operational focus'),
-              if ((_metrics['briefing'] ?? '').toString().trim().isNotEmpty)
-                Card(child: ListTile(leading: const Icon(Icons.auto_awesome_outlined), title: const Text('Owner briefing'), subtitle: Text(_metrics['briefing'].toString()))),
               if ((_metrics['lowStockItems'] as List? ?? const []).isNotEmpty)
                 Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [const Icon(Icons.inventory_2_outlined), const SizedBox(width: 8), Expanded(child: Text('Low-stock watchlist', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))), Text('${(_metrics['lowStockItems'] as List).length}', style: Theme.of(context).textTheme.titleMedium)]),
