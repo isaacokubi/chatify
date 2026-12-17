@@ -25,6 +25,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:video_player/video_player.dart';
@@ -45,6 +46,27 @@ String _conversationParticipantId(Map participant) {
 
 String _authenticatedUserId(Map<String, dynamic>? user) =>
     (user?['id'] ?? user?['_id'] ?? user?['userId'] ?? '').toString();
+
+// Stable public URL used in messages and social sharing. Keep the owner's
+// existing website separate; the Chatify storefront is an additional channel.
+const String _chatifyPublicWebOrigin = 'https://chatify-mobile.vercel.app';
+
+String _publicStorefrontUrl(String slug) =>
+    '$_chatifyPublicWebOrigin/store/${Uri.encodeComponent(slug)}';
+
+Uri? _externalWebsiteUri(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return null;
+  final candidate = trimmed.contains('://') ? trimmed : 'https://$trimmed';
+  final uri = Uri.tryParse(candidate);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      !const {'http', 'https'}.contains(uri.scheme.toLowerCase())) {
+    return null;
+  }
+  return uri;
+}
 
 List<Map<String, dynamic>> eligibleMentionParticipants(
   Iterable<dynamic> rawParticipants, {
@@ -17073,6 +17095,19 @@ class _StorefrontPageState extends State<StorefrontPage> {
             label: const Text('Payments'),
           ),
           IconButton(
+            tooltip: 'Share store',
+            onPressed: () {
+              final name = storefront['name']?.toString() ?? 'Our store';
+              final website = _externalWebsiteUri(
+                  storefront['website']?.toString() ?? '');
+              final message = StringBuffer(
+                  'Visit $name on Chatify: ${_publicStorefrontUrl(widget.slug)}');
+              if (website != null) message.write('\nOur website: $website');
+              Share.share(message.toString(), subject: 'Visit $name');
+            },
+            icon: const Icon(Icons.share_outlined),
+          ),
+          IconButton(
               tooltip: 'Refresh products',
               onPressed: loadStore,
               icon: const Icon(Icons.refresh)),
@@ -17106,6 +17141,21 @@ class _StorefrontPageState extends State<StorefrontPage> {
                         storefront['description']?.toString() ??
                             'Browse products, add what you need to your cart, and pay securely with M-Pesa.',
                         style: const TextStyle(color: Colors.white70)),
+                    if (_externalWebsiteUri(
+                            storefront['website']?.toString() ?? '')
+                        case final websiteUri?) ...[
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        onPressed: () => launchUrl(
+                          websiteUri,
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        style: TextButton.styleFrom(
+                            foregroundColor: Colors.white),
+                        icon: const Icon(Icons.language_outlined),
+                        label: const Text('Visit our website'),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     const Text('Payment method confirmed with seller',
                         style: TextStyle(
@@ -17983,6 +18033,32 @@ class _BusinessHubState extends State<BusinessHub> {
       if (mounted) setState(() => pendingOfflineCount = queue.length);
       return 0;
     }
+  }
+
+  Future<void> _shareStorefrontLink() async {
+    final slug = organization?['slug']?.toString().trim() ?? '';
+    if (slug.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('This business does not have a storefront link yet.'),
+      ));
+      return;
+    }
+    final settings = organization?['settings'] is Map
+        ? Map<String, dynamic>.from(organization!['settings'] as Map)
+        : <String, dynamic>{};
+    if (settings['storefrontPublished'] == false) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Publish the storefront before sharing its public link.'),
+      ));
+      return;
+    }
+    final name = organization?['name']?.toString().trim().isNotEmpty == true
+        ? organization!['name'].toString().trim()
+        : 'Our store';
+    final website = _externalWebsiteUri(organization?['website']?.toString() ?? '');
+    final message = StringBuffer('Visit $name on Chatify: ${_publicStorefrontUrl(slug)}');
+    if (website != null) message.write('\nOur website: $website');
+    await Share.share(message.toString(), subject: 'Visit $name');
   }
 
   // Publish or hide the customer-facing store without deleting the catalogue.
@@ -19557,6 +19633,17 @@ class _BusinessHubState extends State<BusinessHub> {
                       },
                       icon: const Icon(Icons.storefront_outlined, size: 17),
                       label: const Text('Storefront'),
+                    ),
+                    const SizedBox(width: 6),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      onPressed: saving ? null : _shareStorefrontLink,
+                      icon: const Icon(Icons.share_outlined, size: 17),
+                      label: const Text('Share link'),
                     ),
                     const SizedBox(width: 6),
                     OutlinedButton.icon(
