@@ -6,6 +6,8 @@
 // user IDs, payment outcomes, or conversation membership without checking them on the server.
 
 import 'dotenv/config';
+import {registerAuthRoutes} from './auth-routes.js';
+import {createChatifyModels} from './models.js';
 import {validateClientMutationId} from './message-idempotency.js';
 import {isMentionNotification,normalizeMentionIds} from './mentions.js';
 import {createPresenceTracker} from './presence.js';
@@ -80,67 +82,16 @@ const registrationRateLimit=rateLimit({windowMs:60*60*1000,max:5,standardHeaders
 const recoveryRateLimit=rateLimit({windowMs:15*60*1000,max:5,standardHeaders:true,legacyHeaders:false,handler:authRateLimitHandler});
 const verificationRateLimit=rateLimit({windowMs:15*60*1000,max:20,standardHeaders:true,legacyHeaders:false,handler:authRateLimitHandler});
 // MongoDB schemas below describe the durable records used by the app.
-const O=mongoose.Schema.Types.ObjectId;
-const platformFeeCollector=createPlatformFeeCollector({mongoose});
-// User accounts include password hashes, profile/privacy settings, blocked users and push-notification tokens.
-const User=mongoose.model('User',new mongoose.Schema({name:{type:String,required:true,trim:true,maxlength:80},email:{type:String,unique:true,lowercase:true,trim:true,required:true},sessionVersion:{type:Number,default:0},phone:String,encryptionPublicKey:{type:String,select:true},passwordHash:{type:String,required:true},emailVerified:{type:Boolean,default:true},emailVerificationTokenHash:String,emailVerificationExpiresAt:Date,profileImage:String,status:{type:String,default:'active'},role:{type:String,enum:['user','admin'],default:'user',index:true},demoSeedKey:{type:String,select:false},lastSeen:Date,privacy:{lastSeen:{type:Boolean,default:true},readReceipts:{type:Boolean,default:true}},blockedUsers:[O],pushTokens:{type:[String],default:[]},notificationPreferences:{messages:{type:Boolean,default:true},mentions:{type:Boolean,default:true},memories:{type:Boolean,default:true}}},{timestamps:true}));
-User.schema.index({name:'text',email:'text'});
-// Conversations track direct/group membership, group admins, hidden state and the latest-message summary.
-const Conversation=mongoose.model('Conversation',new mongoose.Schema({type:{type:String,enum:['direct','group'],default:'direct'},participants:[{type:O,ref:'User'}],hiddenFor:{type:[O],default:[]},directKey:{type:String,unique:true,sparse:true},title:String,description:String,image:String,admins:[O],lastMessage:{text:String,senderId:O,createdAt:Date}},{timestamps:true}));
-Conversation.schema.index({participants:1,updatedAt:-1}); Conversation.schema.index({participants:1,updatedAt:-1,_id:-1},{name:'participant_recent_conversations_v1'});
-// Messages store text/media, replies, reactions, delivery/read receipts and application-level expiry state.
-const Message=mongoose.model('Message',new mongoose.Schema({conversationId:{type:O,index:true},senderId:{type:O,index:true},clientMutationId:{type:String,select:false},text:{type:String,trim:true,maxlength:5000},encryptedPayload:{type:String,select:true},encryptionVersion:{type:Number,enum:[1]},messageType:{type:String,enum:['text','image','file'],default:'text'},mediaUrl:String,replyTo:O,mentions:{type:[O],default:[]},reactions:[{userId:O,emoji:String}],hiddenFor:[O],deliveredTo:[O],readBy:[O],expiryType:{type:String,enum:['NONE','AFTER_READ','AFTER_TIME','AFTER_REPLY'],default:'NONE'},expiresAt:Date,expiredAt:Date,deletedAt:Date},{timestamps:true}));
-Message.schema.index({conversationId:1,createdAt:-1,_id:-1},{name:'conversation_history_cursor_v1'}); Message.schema.index({senderId:1,clientMutationId:1},{unique:true,partialFilterExpression:{clientMutationId:{$type:'string'}},name:'message_sender_mutation_unique_v1'}); Message.schema.index({expiresAt:1,expiredAt:1,conversationId:1},{name:'message_expiry_sweep_v1'});
-// Memory Cards are user-owned structured notes extracted from conversation context or entered by the user.
-const Memory=mongoose.model('Memory',new mongoose.Schema({userId:{type:O,index:true},conversationId:O,personId:{type:O,index:true},personName:{type:String,trim:true,maxlength:80},type:{type:String,enum:['EVENT','PAYMENT','PLACE','TASK','NOTE','OTHER']},title:String,description:String,date:Date,time:String,location:String,sourceMessageId:O,completed:{type:Boolean,default:false}},{timestamps:true}));
-// Supports bounded newest-first user memory reads and cursor pagination without scanning deep offsets.
-Memory.schema.index({userId:1,createdAt:-1,_id:-1},{name:'user_memory_history_cursor_v1'});
-// Persist every message that has already produced a memory suggestion. This ledger is deliberately separate from Memory so deleting a saved card never makes its source message eligible again.
-const MemorySuggestionSeen=mongoose.model('MemorySuggestionSeen',new mongoose.Schema({userId:{type:O,required:true},conversationId:{type:O,required:true},sourceMessageId:{type:O,required:true},status:{type:String,enum:['suggested','saved','dismissed','deleted'],default:'suggested'}},{timestamps:true}));
-MemorySuggestionSeen.schema.index({userId:1,sourceMessageId:1},{unique:true});
-const SavedContact=mongoose.model('SavedContact',new mongoose.Schema({userId:{type:O,required:true,index:true},contactUserId:{type:O,ref:'User',required:true,index:true},nameOverride:{type:String,trim:true,maxlength:80}},{timestamps:true}));
-// Short-lived status updates. MongoDB removes expired Sparks automatically.
-const Spark=mongoose.models.Spark||mongoose.model('Spark',new mongoose.Schema({
-  authorId:{type:O,ref:'User',required:true,index:true},
-  authorName:{type:String,required:true,trim:true,maxlength:80},
-  authorImage:{type:String,default:'',maxlength:2048},
-  text:{type:String,default:'',trim:true,maxlength:500},
-  mediaType:{type:String,enum:['image','video'],default:undefined},
-  mediaUrl:{type:String,default:'',maxlength:12000000},
-  viewedBy:{type:[O],ref:'User',default:[]},
-  expiresAt:{type:Date,required:true,index:{expires:0}},
-},{timestamps:true}));
-// Feed queries filter by author and expiry while sorting newest-first. This additive
-// compound index keeps contact-based Spark reads bounded as the collection grows.
-Spark.schema.index({authorId:1,createdAt:-1,expiresAt:1},{name:'spark_feed_author_created_expiry_v1'});
-
-SavedContact.schema.index({userId:1,contactUserId:1},{unique:true});
-// Durable idempotent push-notification outbox shared by API replicas.
-const NotificationJob=mongoose.model('NotificationJob',new mongoose.Schema({recipientId:{type:O,required:true},messageId:{type:O,required:true},conversationId:{type:O,required:true},mention:{type:Boolean,default:false},status:{type:String,enum:['queued','processing','done','failed'],default:'queued',index:true},availableAt:{type:Date,default:Date.now,required:true},lockedUntil:Date,attempts:{type:Number,default:0},completedAt:Date,expireAt:Date,lastError:{type:String,maxlength:180}},{timestamps:true,collection:'notificationjobs'}));
-NotificationJob.schema.index({recipientId:1,messageId:1},{unique:true,name:'notification_job_dedupe_v1'});
-NotificationJob.schema.index({status:1,availableAt:1,lockedUntil:1,createdAt:1},{name:'notification_jobs_claim_v1'});
-NotificationJob.schema.index({expireAt:1},{expireAfterSeconds:0,name:'notification_jobs_ttl_v1',partialFilterExpression:{expireAt:{$type:'date'}}});
-const PasswordReset=mongoose.model('PasswordReset',new mongoose.Schema({userId:{type:O,required:true,index:true},tokenHash:{type:String,required:true,unique:true},expiresAt:{type:Date,required:true,expires:0}},{timestamps:true}));
-// Payment records track requester/payer, amount, provider references and lifecycle status.
-const Payment=mongoose.model('Payment',new mongoose.Schema({paymentId:{type:String,required:true,unique:true,index:true},requesterId:{type:O,required:true,index:true},payerId:{type:O,required:true,index:true},conversationId:{type:O,index:true},amount:{type:Number,required:true,min:1,max:150000},currency:{type:String,enum:['KES'],default:'KES'},baseAmount:{type:Number,min:1,max:150000},platformFee:{type:Number,min:0,max:750,default:0},totalAmount:{type:Number,min:1,max:150000},platformFeeRate:{type:Number,default:0},platformFeeStatus:{type:String,enum:['NOT_APPLICABLE','PENDING_PAYMENT','PENDING_SETTLEMENT','SETTLED','FAILED'],default:'NOT_APPLICABLE'},feeCollectionMode:{type:String,enum:['combined','separate'],default:'separate'},billingType:{type:String,enum:['workspace_setup','workspace_subscription']},billingWorkspaceType:{type:String,enum:['business','school']},billingWorkspaceId:{type:O,index:true},billingAppliedAt:Date,recipientPhone:{type:String},payerPhone:{type:String},phone:{type:String},businessOrganizationId:{type:O,index:true},businessDocumentId:{type:O,index:true},description:{type:String,required:true,maxlength:80},purpose:{type:String,enum:['REQUEST','SELF_STK'],default:'REQUEST'},status:{type:String,enum:PAYMENT_STATUSES,default:'PENDING',index:true},provider:{type:String,required:true},providerShortcode:String,checkoutRequestId:{type:String,sparse:true,index:true},merchantRequestId:String,providerReceipt:{type:String,default:undefined},resultCode:Number,resultDescription:String,initiationState:{type:String,enum:['NOT_STARTED','IN_PROGRESS','ACCEPTED_PENDING','RETRYABLE_FAILURE','REQUIRES_REVIEW','RESOLVED_PROVIDER','RESOLVED_MANUAL'],default:'NOT_STARTED'},initiatedBy:O,initiatingAt:Date,initiationHistory:{type:[mongoose.Schema.Types.Mixed],default:[]},initiationUncertainAt:Date,confirmationSource:{type:String,enum:['provider_callback','manual_review']},manuallyReviewedBy:O,manuallyReviewedAt:Date,manualReviewEvidenceId:{type:String,select:false},manualReviewReason:{type:String,select:false},reviewHistory:{type:[mongoose.Schema.Types.Mixed],default:[],select:false},reconciliationAttempts:{type:Number,default:0},reconciliationClaimedAt:Date,nextReconciliationAt:Date,reconciliationHistory:{type:[mongoose.Schema.Types.Mixed],default:[]},requestedAt:{type:Date,required:true},initiating:{type:Boolean,default:false},initiatedAt:Date,completedAt:Date,callbackProcessedAt:Date,dismissedBy:{type:[O],default:[]}},{timestamps:true}));
-Payment.schema.add({providerEndpoint:{type:String,enum:['mock','https://sandbox.safaricom.co.ke','https://api.safaricom.co.ke']}});
-Payment.schema.index({checkoutRequestId:1,merchantRequestId:1},{unique:true,sparse:true});
-Payment.schema.index({providerReceipt:1},{unique:true,sparse:true,name:'payment_provider_receipt_unique_v1'});
-// At most one unfinished workspace billing checkout may exist for a workspace/type at a time.
-Payment.schema.index({requesterId:1,billingWorkspaceType:1,billingWorkspaceId:1,billingType:1},{unique:true,name:'workspace_billing_pending_unique_v1',partialFilterExpression:{status:'PENDING',billingWorkspaceId:{$type:'objectId'},billingType:{$type:'string'}}});
-const PlatformFeeLedger=mongoose.models.PlatformFeeLedger||mongoose.model('PlatformFeeLedger',new mongoose.Schema({paymentId:{type:String,required:true,unique:true,index:true},source:{type:String,enum:['personal_request','business_checkout','business_pos','school_fee'],required:true},businessOrganizationId:{type:O,index:true},baseAmount:{type:Number,required:true,min:1},feeAmount:{type:Number,required:true,min:1},totalAmount:{type:Number,required:true,min:1},currency:{type:String,default:'KES'},status:{type:String,enum:['PENDING_SETTLEMENT','SETTLED','REVERSED'],default:'PENDING_SETTLEMENT',index:true},providerReceipt:{type:String,default:null},confirmedAt:{type:Date,required:true}},{timestamps:true}));
-async function recordPlatformFee(payment,source='personal_request',providerReceipt=null){if(!payment||!payment.platformFee||payment.platformFeeStatus==='NOT_APPLICABLE')return;await Payment.updateOne({paymentId:payment.paymentId,status:'SUCCESS'},{$set:{platformFeeStatus:'PENDING_SETTLEMENT'}});await PlatformFeeLedger.updateOne({paymentId:payment.paymentId},{$setOnInsert:{paymentId:payment.paymentId,source,businessOrganizationId:payment.businessOrganizationId||undefined,baseAmount:payment.baseAmount??payment.amount,feeAmount:payment.platformFee,totalAmount:payment.totalAmount??payment.amount,currency:'KES',status:'PENDING_SETTLEMENT',providerReceipt,confirmedAt:payment.completedAt||new Date()}},{upsert:true});}
-const safe=u=>({id:String(u._id),name:u.name,email:u.email,emailVerified:u.emailVerified!==false,phone:u.phone,encryptionPublicKey:u.encryptionPublicKey,profileImage:u.profileImage,status:u.status,role:u.role||'user',lastSeen:u.lastSeen,privacy:u.privacy,notificationPreferences:u.notificationPreferences});
-const visibleUser=u=>{const value=u.toObject?u.toObject():{...u};if(value.privacy?.lastSeen===false)delete value.lastSeen;return value;};
-const RevokedSession=mongoose.models.RevokedSession||mongoose.model('RevokedSession',new mongoose.Schema({
-  tokenHash:{type:String,required:true,unique:true},
-  expiresAt:{type:Date,required:true},
-},{timestamps:true}));
-RevokedSession.schema.index({expiresAt:1},{expireAfterSeconds:0,name:'revoked_session_expiry_v1'});
-const hashSessionToken=token=>createHash('sha256').update(String(token)).digest('hex');
-const sign=u=>jwt.sign({sub:String(u._id),sv:Number(u.sessionVersion||0),jti:randomBytes(16).toString('hex')},env.jwt,{expiresIn:env.jwtExpiresIn});
-// Authentication middleware verifies a bearer token and loads its user before protected handlers run.
-const auth=createAuthMiddleware({verifyToken:token=>jwt.verify(token,env.jwt),findUser:id=>User.findById(id),isRevoked:token=>RevokedSession.exists({tokenHash:hashSessionToken(token)})});
+const { O, platformFeeCollector, User, Conversation, Message, Memory, MemorySuggestionSeen, SavedContact, Spark, NotificationJob, PasswordReset, Payment, PlatformFeeLedger, recordPlatformFee, safe, visibleUser, RevokedSession, hashSessionToken, sign, auth } = createChatifyModels({
+  mongoose,
+  PAYMENT_STATUSES,
+  createPlatformFeeCollector,
+  createAuthMiddleware,
+  createHash,
+  randomBytes,
+  jwt,
+  env,
+});
 app.get('/api/calls/ice-servers',auth,(q,r)=>{
   const result=buildCallIceServers({userId:String(q.user._id),turnUrls:process.env.CHATIFY_TURN_URLS||'',sharedSecret:process.env.CHATIFY_TURN_SHARED_SECRET||'',ttlSeconds:Number.parseInt(process.env.CHATIFY_TURN_CREDENTIAL_TTL_SECONDS||'3600',10)});
   r.set('Cache-Control','no-store');
@@ -232,11 +183,7 @@ app.post('/api/media',auth,async(q,r)=>{
   try{r.status(201).json(await storageProvider.upload({data,mimeType}));}
   catch{return r.status(503).json({error:'Image storage is not configured'});}
 });
-// AUTHENTICATION ROUTES: validate registration/login data, issue JWTs and handle password recovery.
-app.post('/api/auth/register',registrationRateLimit,async(q,r)=>{const {name,email,password,phone}=q.body||{};const normalizedEmail=typeof email==='string'?email.trim().toLowerCase():'';const normalizedPhone=normalizeMpesaPhone(phone);if(typeof name!=='string'||!name.trim()||name.trim().length>80||!/^\S+@\S+\.\S+$/.test(normalizedEmail)||!validPassword(password)||!normalizedPhone)return r.status(400).json({error:'Enter a name, valid email, valid Kenyan M-Pesa phone number and password of 8–72 UTF-8 bytes'});if(await User.exists({email:normalizedEmail}))return r.status(409).json({error:'Email already registered'});if(production&&!emailProvider.available)return r.status(503).json({error:'Email confirmation is not configured. Configure SMTP_URL and SMTP_FROM before accepting registrations.'});const verificationRequired=emailProvider.available;const verificationToken=verificationRequired?createResetToken():null;const u=await User.create({name:name.trim(),email:normalizedEmail,phone:normalizedPhone,passwordHash:await bcrypt.hash(password,12),emailVerified:!verificationRequired,...(verificationToken?{emailVerificationTokenHash:hashResetToken(verificationToken),emailVerificationExpiresAt:new Date(Date.now()+24*60*60*1000)}:{})});if(verificationRequired){const base=(process.env.PUBLIC_API_URL||process.env.API_URL||'https://chatify-api-c1eh.onrender.com').replace(/\/$/,'');const verificationUrl=base+'/api/auth/verify-email?token='+encodeURIComponent(verificationToken);try{await emailProvider.sendEmailVerification({email:normalizedEmail,verificationUrl,expiresAt:u.emailVerificationExpiresAt});}catch{await User.deleteOne({_id:u._id});return r.status(503).json({error:'Could not send the confirmation email. Check the mail service settings and try again.'});}return r.status(201).json({verificationRequired:true,message:'Account created. Check your email and open the confirmation link before signing in.'});}r.status(201).json({token:sign(u),user:safe(u)});});
-app.get('/api/auth/verify-email',verificationRateLimit,async(q,r)=>{const token=typeof q.query.token==='string'?q.query.token:'';if(!token||token.length>200)return r.status(400).json({error:'A valid email confirmation token is required'});const user=await User.findOneAndUpdate({emailVerified:false,emailVerificationTokenHash:hashResetToken(token),emailVerificationExpiresAt:{$gt:new Date()}},{$set:{emailVerified:true},$unset:{emailVerificationTokenHash:1,emailVerificationExpiresAt:1}},{new:true});if(!user)return r.status(400).json({error:'Confirmation link is invalid or expired. Request a new registration or contact support.'});const configuredWebUrl=process.env.PUBLIC_WEB_URL?.trim()||'';let loginUrl='';try{const parsed=new URL(configuredWebUrl);if(parsed.protocol==='https:')loginUrl=parsed.toString();}catch{}const loginLink=loginUrl?'<p><a href="'+loginUrl.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" style="display:inline-block;background:#5b4bdb;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:700">Open Chatify</a></p>':'';r.type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Email confirmed · Chatify</title><body style="margin:0;background:#f5f6fb;color:#202033;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center"><main style="max-width:480px;margin:24px;padding:32px;background:#fff;border:1px solid #e5e7f0;border-radius:20px;box-shadow:0 12px 40px #20203312;text-align:center"><div style="font-size:42px">✓</div><h1 style="margin:8px 0">Email confirmed</h1><p>Your Chatify account is verified. You can now sign in securely.</p>'+loginLink+'<p style="font-size:13px;color:#68687b">Chatify · Chat. Remember. Let Go.</p></main></body></html>');});
-app.post('/api/auth/login',loginRateLimit,async(q,r)=>{const credentials=normalizeLoginCredentials(q.body);if(!credentials)return r.status(401).json({error:'Invalid email or password'});const u=await User.findOne({email:credentials.email});if(!u||!(await bcrypt.compare(credentials.password,u.passwordHash)))return r.status(401).json({error:'Invalid email or password'});if(u.emailVerified===false)return r.status(403).json({error:'Confirm your email address using the link we sent before signing in.'});u.lastSeen=new Date();await u.save();r.json({token:sign(u),user:safe(u)});});
-app.get('/api/auth/me',auth,(q,r)=>r.json({user:safe(q.user)}));
+registerAuthRoutes({ app, registrationRateLimit, normalizeMpesaPhone, validPassword, User, production, emailProvider, createResetToken, hashResetToken, bcrypt, sign, safe, verificationRateLimit, loginRateLimit, normalizeLoginCredentials, recoveryRateLimit, PasswordReset, resetExpiry, revokeUserSockets, auth, hashSessionToken, RevokedSession, io });
 // Register a device-generated X25519 public key. The private key never leaves the client.
 // Replacing an existing key is an explicit account-owner action for a lost-device
 // recovery. It restores future messaging but cannot decrypt ciphertext for the old key.
@@ -457,31 +404,6 @@ app.put('/api/admin/platform-fee-settings',auth,requireAdmin,async(q,r)=>{
   const settings=await PlatformFeeSettings.findOneAndUpdate({key:'global'},{$set:{enabled:false,feeRate:0,walletType,walletPhone:walletType==='mpesa_phone'?walletPhone:'',paybillNumber:walletType==='mpesa_paybill'?paybillNumber:'',tillNumber:walletType==='mpesa_till'?tillNumber:'',accountReference,updatedBy:q.user._id}},{new:true,upsert:true,runValidators:true,setDefaultsOnInsert:true});
   r.json({settings});
 });
-app.post('/api/auth/forgot-password',recoveryRateLimit,async(q,r)=>{
-  const email=typeof q.body?.email==='string'?q.body.email.trim().toLowerCase():'';
-  if(email.length>254||!/^\S+@\S+\.\S+$/.test(email))return r.status(400).json({error:'Enter a valid email address'});
-  if(production&&!emailProvider.available)return r.status(503).json({error:'Password reset email is not configured'});
-  const user=await User.findOne({email});
-  if(user){
-    await PasswordReset.deleteMany({userId:user._id});
-    const token=createResetToken();const tokenHash=hashResetToken(token);const expiresAt=resetExpiry();
-    await PasswordReset.create({userId:user._id,tokenHash,expiresAt});
-    try{await emailProvider.sendPasswordReset({email:user.email,token,expiresAt});}
-    catch{await PasswordReset.deleteOne({tokenHash});console.error('Password reset email delivery failed');}
-  }
-  r.json({message:'If the account exists and email delivery succeeds, reset instructions will be sent.'});
-});
-app.post('/api/auth/reset-password',recoveryRateLimit,async(q,r)=>{const {token,newPassword}=q.body||{};if(!validPassword(newPassword))return r.status(400).json({error:'New password must be 8–72 UTF-8 bytes'});if(typeof token!=='string'||token.length>200)return r.status(400).json({error:'A valid reset token is required'});const reset=await PasswordReset.findOneAndDelete({tokenHash:hashResetToken(token),expiresAt:{$gt:new Date()}});if(!reset)return r.status(400).json({error:'Reset token is invalid or expired'});await User.findByIdAndUpdate(reset.userId,{$set:{passwordHash:await bcrypt.hash(newPassword,12)},$inc:{sessionVersion:1}});await PasswordReset.deleteMany({userId:reset.userId});revokeUserSockets(reset.userId);r.json({ok:true});});
-app.post('/api/auth/logout',auth,async(q,r)=>{
-  const expirySeconds=Number(q.authPayload?.exp);
-  if(!Number.isFinite(expirySeconds)||expirySeconds<=Date.now()/1000)return r.status(401).json({error:'Authentication required'});
-  const tokenHash=hashSessionToken(q.authToken);
-  const expiresAt=new Date(expirySeconds*1000);
-  await RevokedSession.updateOne({tokenHash},{$setOnInsert:{tokenHash,expiresAt}},{upsert:true});
-  for(const socket of io.sockets.sockets.values())if(socket.data.sessionTokenHash===tokenHash)socket.disconnect(true);
-  r.json({ok:true});
-});
-app.post('/api/auth/change-password',auth,async(q,r)=>{const {currentPassword,newPassword}=q.body||{};if(!validPassword(newPassword))return r.status(400).json({error:'New password must be 8–72 UTF-8 bytes'});if(!(await bcrypt.compare(currentPassword||'',q.user.passwordHash)))return r.status(401).json({error:'Current password is incorrect'});q.user.passwordHash=await bcrypt.hash(newPassword,12);q.user.sessionVersion=(q.user.sessionVersion||0)+1;await q.user.save();revokeUserSockets(q.user._id);r.json({ok:true,token:sign(q.user)});});
 app.post('/api/users/:id/block',auth,async(q,r)=>{if(String(q.params.id)===String(q.user._id))return r.status(400).json({error:'Cannot block yourself'});const u=await User.findById(q.params.id);if(!u)return r.status(404).json({error:'User not found'});q.user.blockedUsers.addToSet(u._id);await q.user.save();r.json({ok:true});});
 app.delete('/api/users/:id/block',auth,async(q,r)=>{q.user.blockedUsers.pull(q.params.id);await q.user.save();r.json({ok:true});});
 app.get('/api/users/blocked',auth,async(q,r)=>r.json({users:await User.find({_id:{$in:q.user.blockedUsers}}).select('name email profileImage')}));
