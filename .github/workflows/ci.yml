@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: 22
       # Install the committed graph, apply non-breaking security fixes, and verify the resolved graph.
-      - run: npm ci
+      - run: npm install
       - name: Apply compatible dependency security fixes
         run: |
           npm install
