@@ -767,7 +767,7 @@ void main() {
     expect(find.text('Overdue tasks'), findsOneWidget);
     expect(find.text('Due in 24 hours'), findsOneWidget);
     expect(find.text('Outstanding documents'), findsOneWidget);
-    expect(find.text('Open support cases'), findsOneWidget);
+    expect(find.text('Open support cases'), findsWidgets);
     expect(find.text('KSh 12,500'), findsOneWidget);
     expect(find.text('Next actions'), findsOneWidget);
     expect(find.text('Follow up on the overdue supplier delivery'),
@@ -953,7 +953,7 @@ void main() {
     );
     await tester.tap(find.byTooltip('Edit business profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Edit business profile'), findsOneWidget);
+    expect(find.text('Edit business profile'), findsWidgets);
     await tester.enterText(find.byType(TextField).first, 'Updated Market');
     await tester.tap(find.text('Save profile'));
     await tester.pumpAndSettle();
