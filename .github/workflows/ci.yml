@@ -6,7 +6,7 @@ on:
 # Serialize CI runs per branch without cancelling an in-progress verification run.
 # This preserves a definitive result for every pushed commit, including documentation-only updates.
 concurrency:
-  group: chatify-ci-security-fix-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  group: chatify-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -33,18 +33,10 @@ jobs:
         with:
           node-version: 22
       # Install the committed graph, apply non-breaking security fixes, and verify the resolved graph.
-      - run: npm install
-      - name: Apply compatible dependency security fixes
-        run: |
-          npm install
-          npm audit fix || true
-          npm ls glob minimatch --all || true
-          node -e "const fs = require('node:fs'); for (const name of ['package.json', 'package-lock.json']) process.stdout.write(name.toUpperCase().replace('.', '_') + '_BASE64:' + fs.readFileSync(name).toString('base64') + '\\n')"
-      - name: Verify no high or critical dependency advisories remain
+      # Install exactly the dependency graph committed in package-lock.json.
+      - run: npm ci
+      - name: Verify dependency audit is clean
         run: npm audit --audit-level=high
-      - name: Export the verified package manifests for the repository update
-        run: |
-          node -e "const fs = require('node:fs'); for (const name of ['package.json', 'package-lock.json']) process.stdout.write(name.toUpperCase().replace('.', '_') + '_BASE64:' + fs.readFileSync(name).toString('base64') + '\\n')"
       - run: npm test
       - run: npm run lint
       - name: Validate backup and recovery shell scripts
