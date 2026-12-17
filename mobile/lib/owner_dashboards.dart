@@ -272,10 +272,17 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
           });
         return;
       }
-      final summaryResult = await widget.apiCall('GET', '/api/schools/$id/dashboard-summary');
-      final summary = Map<String, dynamic>.from(summaryResult['summary'] ?? {});
-      final operationsResult = await widget.apiCall('GET', '/api/schools/$id/operations');
-      final operations = Map<String, dynamic>.from(operationsResult['operations'] ?? {});
+      // These dashboard resources are independent once workspace access is
+      // confirmed. Fetch them concurrently instead of making the user wait for
+      // two sequential network round trips.
+      final dashboardResults = await Future.wait([
+        widget.apiCall('GET', '/api/schools/$id/dashboard-summary'),
+        widget.apiCall('GET', '/api/schools/$id/operations'),
+      ]);
+      final summary = Map<String, dynamic>.from(
+          dashboardResults[0]['summary'] ?? {});
+      final operations = Map<String, dynamic>.from(
+          dashboardResults[1]['operations'] ?? {});
       final attendance = Map<String, dynamic>.from(summary['attendance'] ?? {});
       final finance = Map<String, dynamic>.from(summary['fees'] ?? {});
       if (!mounted) return;
@@ -1295,24 +1302,23 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
       var profile = Map<String, dynamic>.from(selected);
       final id = Uri.encodeComponent(_idOf(selected['_id']));
 
-      // Load the full editable profile before billing checks.
-      try {
-        final detail =
-            await widget.apiCall('GET', '/api/business/organizations/$id');
-        if (detail['organization'] is Map) {
-          profile = {
-            ...profile,
-            ...Map<String, dynamic>.from(detail['organization']),
-          };
-        }
-      } catch (_) {
-        // Keep the organization-list data as a safe fallback.
+      // Profile details and billing status are independent reads. Fetch both
+      // concurrently, while keeping the organization-list profile as a fallback.
+      final profileAndBilling = await Future.wait([
+        widget.apiCall('GET', '/api/business/organizations/$id')
+            .catchError((_) => <String, dynamic>{}),
+        widget.apiCall('GET', '/api/workspace-billing/business/$id'),
+      ]);
+      final detail = profileAndBilling[0];
+      if (detail['organization'] is Map) {
+        profile = {
+          ...profile,
+          ...Map<String, dynamic>.from(detail['organization']),
+        };
       }
-
-      final billingResult =
-          await widget.apiCall('GET', '/api/workspace-billing/business/$id');
       if (!mounted || requestId != _loadSequence) return;
-      final billing = Map<String, dynamic>.from(billingResult['billing'] ?? {});
+      final billing = Map<String, dynamic>.from(
+          profileAndBilling[1]['billing'] ?? {});
       if (billing['locked'] == true) {
         if (mounted)
           setState(() {
