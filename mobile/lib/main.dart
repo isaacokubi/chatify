@@ -7886,8 +7886,6 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
             const Text('School workspace',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            const Text(
-                'Admissions, attendance, academic records, parent communication, conferences and fee management. M-Pesa remains pending until the school merchant credentials are configured.'),
             const SizedBox(height: 14),
             Card(
                 child: Padding(
@@ -7898,9 +7896,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                           const Text('Join a school workspace',
                               style: TextStyle(fontWeight: FontWeight.bold)),
                           const SizedBox(height: 8),
-                          field(joinSchoolCode, 'School invite code',
-                              hint:
-                                  'Ask the school administrator for its code'),
+                          field(joinSchoolCode, 'School invite code'),
                           DropdownButtonFormField<String>(
                               initialValue: memberRole,
                               decoration: const InputDecoration(
@@ -7945,13 +7941,9 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                               onChanged: (value) => setState(
                                   () => staffDesignation = value ?? 'Teacher'),
                             ),
-                            field(joinStaffCode, 'Staff invitation code',
-                                hint:
-                                    'Separate code supplied by the school administrator'),
+                            field(joinStaffCode, 'Staff invitation code'),
                           ],
-                          field(studentNames, 'Linked student name(s)',
-                              hint:
-                                  'Enter exact registered names, separated by commas'),
+                          field(studentNames, 'Linked student name(s)'),
                           actionButton('Join school', joinSchool,
                               icon: Icons.group_add),
                         ]))),
@@ -8000,12 +7992,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                           color: Theme.of(context).colorScheme.secondary,
                           fontWeight: FontWeight.w600))),
             ...[
-              Card(
-                  child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                          'Create a school workspace request. Parents, staff, and other users can submit a school for verification. Chatify verifies the school before activating its workspace. Only submit details for a school you are authorized to represent.'))),
-              field(schoolName, 'Official school name'),
+field(schoolName, 'Official school name'),
               field(schoolCode, 'Proposed unique school code',
                   hint: 'e.g. NAIROBI-PRI'),
               field(schoolCounty, 'County where the school is located'),
@@ -11046,8 +11033,7 @@ class _HomeState extends State<Home> {
           onSubmitted: (_) => searchPhone(),
           decoration: InputDecoration(
             labelText: 'Find by phone number',
-            hintText: 'Type a number, e.g. 0712 or +254712',
-            prefixIcon: const Icon(Icons.phone),
+prefixIcon: const Icon(Icons.phone),
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(
               tooltip: 'Search phone number',
@@ -11117,8 +11103,7 @@ class _HomeState extends State<Home> {
           onChanged: search,
           decoration: const InputDecoration(
             labelText: 'Search by user name or email',
-            hintText: 'Type at least 2 letters',
-            prefixIcon: Icon(Icons.person_search),
+prefixIcon: Icon(Icons.person_search),
             border: OutlineInputBorder(),
           ),
         ),
@@ -19246,13 +19231,6 @@ class _BusinessHubState extends State<BusinessHub> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.storefront_outlined, size: 56),
                 const SizedBox(height: 12),
-                Text('Turn conversations into business',
-                    style: Theme.of(context).textTheme.titleLarge,
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 8),
-                const Text(
-                    'Create a workspace to manage customers, products, quotations and follow-ups alongside your conversations.',
-                    textAlign: TextAlign.center),
                 const SizedBox(height: 18),
                 FilledButton.icon(
                     onPressed: createOrganization,
