@@ -13,7 +13,7 @@ T? _firstOrNull<T>(Iterable<T> values) {
 String _ownerFriendlyError(Object error) {
   final message = error.toString().toLowerCase();
   if (message.contains('socketexception') || message.contains('clientexception') || message.contains('failed host lookup') || message.contains('connection refused') || message.contains('network is unreachable') || message.contains('no route to host') || message.contains('connection aborted') || message.contains('timeout') || message.contains('timed out') || message.contains('408') || message.contains('handshakeexception') || message.contains('failed to fetch') || message.contains('connectionerror') || message.contains('networkerror') || message.contains('connection lost') || message.contains('connection terminated') || message.contains('no internet') || message.contains('timed out')) {
-    return 'Connect to the internet or Wi-Fi to continue.';
+    return 'Connect to the internet or switch on Wi-Fi to continue.';
   }
   if (message.contains('401')) return 'Your session has expired. Please sign in again.';
   if (message.contains('403')) return 'You don’t have permission to do that.';
