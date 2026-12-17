@@ -1143,9 +1143,10 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
     final organization = _organization;
     if (organization == null || _loading) return;
 
+    Map<String, dynamic>? savedOrganization;
     final result = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => _BusinessProfileEditDialog(
+      builder: (_) => _BusinessProfileEditDialog(
         organization: organization,
         onSave: (payload) async {
           final id = Uri.encodeComponent(_idOf(organization['_id']));
@@ -1157,28 +1158,26 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
           final updated = response['organization'] is Map
               ? Map<String, dynamic>.from(response['organization'])
               : <String, dynamic>{};
-          if (!mounted) return;
-          setState(() {
-            _organization = {
-              ...organization,
-              ...payload,
-              ...updated,
-            };
-            _owned = _owned.map((org) {
-              if (_idOf(org['_id']) != _idOf(organization['_id'])) {
-                return org;
-              }
-              return {
-                ...org,
-                ...payload,
-                ...updated,
-              };
-            }).toList();
-          });
+          savedOrganization = {
+            ...organization,
+            ...payload,
+            ...updated,
+          };
         },
       ),
     );
     if (result == true && mounted) {
+      if (savedOrganization != null) {
+        setState(() {
+          _organization = savedOrganization;
+          _owned = _owned.map((org) {
+            if (_idOf(org['_id']) != _idOf(organization['_id'])) {
+              return org;
+            }
+            return savedOrganization!;
+          }).toList();
+        });
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Business profile updated.')),
       );
