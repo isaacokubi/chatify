@@ -961,7 +961,9 @@ void main() {
     expect(savedPayload['name'], 'Updated Market');
     expect(savedPayload['currency'], 'KES');
     expect(savedPayload['timezone'], 'Africa/Nairobi');
-    expect(find.text('Updated Market'), findsWidgets);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 1200));
+    await tester.pumpAndSettle();
+    expect(find.text('Updated Market'), findsOneWidget);
     expect(find.text('Business profile updated.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
