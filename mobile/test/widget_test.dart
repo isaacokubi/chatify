@@ -97,7 +97,7 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
 }
 
 void main() {
-  test('Chatify exposes the professional light and dark color systems', () async {
+  testWidgets('Chatify exposes the professional light and dark color systems', (tester) async {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>(
         create: (_) => AppState(autoInit: false),
