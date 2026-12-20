@@ -97,6 +97,12 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
 }
 
 void main() {
+  test('Home navigation is restricted to the signed-in role', () {
+    expect(homeTabIndicesForRole('admin'), [0, 2, 3, 5]);
+    expect(homeTabIndicesForRole('user'), [0, 1, 2, 3, 4]);
+    expect(homeTabIndicesForRole(null), [0, 1, 2, 3, 4]);
+  });
+
   testWidgets(
       'Chatify exposes the professional light and dark color systems',
       (tester) async {
