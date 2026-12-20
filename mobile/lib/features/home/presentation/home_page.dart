@@ -749,6 +749,21 @@ class _HomeState extends State<Home> {
           onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => const BusinessHub(),
           )),
+          onOpenCatalog: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const BusinessHub(initialTab: 0),
+          )),
+          onOpenCustomers: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const BusinessHub(initialTab: 1),
+          )),
+          onOpenSales: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const BusinessHub(initialTab: 2),
+          )),
+          onOpenTasks: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const BusinessHub(initialTab: 3),
+          )),
+          onOpenTools: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const BusinessHub(initialTab: 4),
+          )),
         ),
       'contacts': _contacts(),
       'profile': const Profile(),
@@ -792,6 +807,20 @@ class _HomeState extends State<Home> {
             MaterialPageRoute<void>(
               builder: (_) => SchoolWorkspacePage(
                 initialSection: 3, initialSchoolId: schoolId,
+              ),
+            ),
+          ),
+          onViewMessages: (schoolId) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SchoolWorkspacePage(
+                initialSection: 0, initialSchoolId: schoolId,
+              ),
+            ),
+          ),
+          onViewAcademics: (schoolId) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SchoolWorkspacePage(
+                initialSection: 7, initialSchoolId: schoolId,
               ),
             ),
           ),
