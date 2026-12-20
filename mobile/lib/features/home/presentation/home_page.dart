@@ -833,15 +833,16 @@ class _HomeState extends State<Home> {
         actions: [
           // Keep customer store discovery visible in the primary app bar.
           // Do not make this essential customer journey depend on the overflow menu.
-          IconButton(
-            tooltip: 'Explore stores',
-            icon: const Icon(Icons.storefront_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const StoreDirectoryPage(),
+          if (!isAdmin)
+            IconButton(
+              tooltip: 'Explore stores',
+              icon: const Icon(Icons.storefront_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const StoreDirectoryPage(),
+                ),
               ),
             ),
-          ),
           PopupMenuButton<String>(
             tooltip: 'More actions',
             icon: const Icon(Icons.more_vert),
@@ -1038,7 +1039,11 @@ class _HomeState extends State<Home> {
           child: IndexedStack(
             index: selectedTab,
             children: destinationKeys.map((key) => pagesByKey[key]!).toList(),
-          ),edIndex: tab,
+          ),
+        ),
+      ]),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedTab,
         onDestinationSelected: (i) {
           setState(() {
             tab = i;
