@@ -2371,6 +2371,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                           const SizedBox(height: 8),
                           field(joinSchoolCode, 'School invitation code'),
                           DropdownButtonFormField<String>(
+                              isExpanded: true,
                               initialValue: memberRole,
                               decoration: const InputDecoration(
                                   labelText: 'Join as',
@@ -2387,6 +2388,7 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
                                   setState(() => memberRole = v ?? 'parent')),
                           if (memberRole == 'staff') ...[
                             DropdownButtonFormField<String>(
+                              isExpanded: true,
                               initialValue: staffDesignation,
                               decoration: const InputDecoration(
                                   labelText: 'Staff role / designation',

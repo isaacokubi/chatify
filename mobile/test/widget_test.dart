@@ -234,6 +234,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('School workspace'));
     await tester.pumpAndSettle();
+    expect(find.text('School workspace'), findsOneWidget);
+    expect(find.text('Find your school'), findsOneWidget);
+    // The school creation form is lower in the page, after the discovery and
+    // invitation-joining controls.
+    await tester.scrollUntilVisible(
+      find.text('Create a school workspace'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Create a school workspace'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
