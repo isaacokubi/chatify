@@ -911,7 +911,10 @@ class _HomeState extends State<Home> {
       // Keep Business discoverable from the primary chat screen as well as the
       // dedicated bottom-navigation tab. This is especially helpful on web,
       // where users may overlook the fifth navigation destination.
-      floatingActionButton: !isAdmin && activeDestination == 'chats'
+      floatingActionButton: !isAdmin &&
+          _workspaceAccessLoaded &&
+          _hasBusinessAccess &&
+          activeDestination == 'chats'
           ? FloatingActionButton.extended(
               heroTag: 'open-business-workspace',
               onPressed: () => setState(
@@ -922,7 +925,11 @@ class _HomeState extends State<Home> {
             )
           : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      appBar: AppBar(
+      appBar: activeDestination == 'school' &&
+              _hasSchoolAccess &&
+              !_ownsSchool
+          ? null
+          : AppBar(
         toolbarHeight: 64,
         titleSpacing: 16,
         title: Row(
@@ -962,7 +969,7 @@ class _HomeState extends State<Home> {
                   context.read<AppState>().logout();
                   break;
                 case 'business':
-                  if (!isAdmin) {
+                  if (destinationKeys.contains('business')) {
                     setState(() => tab = destinationKeys.indexOf('business'));
                   }
                   break;
@@ -1028,7 +1035,8 @@ class _HomeState extends State<Home> {
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
-              if (!isAdmin && activeDestination != 'business')
+              if (destinationKeys.contains('business') &&
+                  activeDestination != 'business')
                 const PopupMenuItem(
                   value: 'business',
                   child: ListTile(
