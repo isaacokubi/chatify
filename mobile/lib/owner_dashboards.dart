@@ -2063,7 +2063,7 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                           FilledButton.tonalIcon(
                             onPressed: widget.onOpenSales ?? widget.onManage,
                             icon: const Icon(Icons.point_of_sale_outlined),
-                            label: const Text('Record a sale'),
+                            label: const Text('Create quotation'),
                           ),
                           FilledButton.tonalIcon(
                             onPressed: widget.onOpenCatalog ?? widget.onManage,
