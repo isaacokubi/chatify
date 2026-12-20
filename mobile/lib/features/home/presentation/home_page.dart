@@ -908,20 +908,81 @@ class _HomeState extends State<Home> {
       if (isAdmin) 'admin': const AdminDashboard(),
     };
     return Scaffold(
-      // Keep Business discoverable from the primary chat screen as well as the
-      // dedicated bottom-navigation tab. This is especially helpful on web,
-      // where users may overlook the fifth navigation destination.
-      floatingActionButton: !isAdmin &&
-          _workspaceAccessLoaded &&
-          _hasBusinessAccess &&
-          activeDestination == 'chats'
+      // Keep workspace creation discoverable from the primary chat screen,
+      // including for accounts that have not joined or created a workspace.
+      // Workspace creation is available to every ordinary account, even
+      // before it has a business or school membership. Dashboard tabs remain
+      // membership-gated; this launcher is only an entry point to the existing
+      // creation/join flows and does not grant elevated permissions.
+      floatingActionButton: !isAdmin && activeDestination == 'chats'
           ? FloatingActionButton.extended(
-              heroTag: 'open-business-workspace',
-              onPressed: () => setState(
-                () => tab = destinationKeys.indexOf('business'),
+              heroTag: 'open-workspace-options',
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                builder: (sheetContext) => SafeArea(
+                  child: Wrap(
+                    children: [
+                      const ListTile(
+                        title: Text('Your workspaces'),
+                        subtitle: Text(
+                          'Create a workspace or open one you already belong to.',
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.business_center_outlined),
+                        title: const Text('Business workspace'),
+                        subtitle: Text(
+                          _hasBusinessAccess
+                              ? 'Open your business workspace'
+                              : 'Create a business workspace',
+                        ),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          if (_hasBusinessAccess &&
+                              destinationKeys.contains('business')) {
+                            setState(
+                              () => tab = destinationKeys.indexOf('business'),
+                            );
+                          } else {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const BusinessHub(),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.school_outlined),
+                        title: const Text('School workspace'),
+                        subtitle: Text(
+                          _hasSchoolAccess
+                              ? 'Open your school workspace'
+                              : 'Submit a school workspace request',
+                        ),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          if (_hasSchoolAccess &&
+                              destinationKeys.contains('school')) {
+                            setState(
+                              () => tab = destinationKeys.indexOf('school'),
+                            );
+                          } else {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SchoolWorkspacePage(),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              icon: const Icon(Icons.business_center_outlined),
-              label: const Text('Business'),
+              icon: const Icon(Icons.workspaces_outline),
+              label: const Text('Workspaces'),
             )
           : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
