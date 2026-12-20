@@ -56,7 +56,7 @@ void main() {
 
   testWidgets('business dashboard quick actions open the selected workspace tab',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(900, 1100));
+    await tester.binding.setSurfaceSize(const Size(900, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     var salesOpened = false;
     Future<Map<String, dynamic>> api(String method, String path,
@@ -88,12 +88,11 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.widgetWithText(FilledButton, 'Create quotation'),
-      350,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Create quotation'));
+    final createQuotation =
+        find.widgetWithText(FilledButton, 'Create quotation');
+    await tester.ensureVisible(createQuotation);
+    await tester.pumpAndSettle();
+    await tester.tap(createQuotation);
     expect(salesOpened, isTrue);
   });
 
