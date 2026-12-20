@@ -455,7 +455,7 @@ String friendlyErrorMessage(Object error,
     {String fallback = 'Something went wrong. Please try again.'}) {
   final raw = error is ApiException ? error.message : error.toString();
   final message =
-      raw.replaceFirst(RegExp(r'^(Exception|StateError):\\s*'), '').trim();
+      raw.replaceFirst(RegExp(r'^(Exception|StateError):\s*'), '').trim();
   final lower = message.toLowerCase();
   final offline = error is TimeoutException ||
       lower.contains('socketexception') ||
@@ -503,17 +503,17 @@ String friendlyErrorMessage(Object error,
   // Keep clear validation and business messages, but never show implementation
   // details, server paths, hostnames, stack traces, or raw transport diagnostics.
   final technicalDetail = RegExp(
-    r'(#\\d+\\s|package:|file://|https?://|mongodb|mongoservererror|'
+    r'(#\d+\s|package:|file://|https?://|mongodb|mongoose|mongoservererror|'
     r'socketexception|clientexception|handshakeexception|httpexception|'
-    r'xmlhttprequest|stack trace|stacktrace|\\bat \\S+\\.dart:\\d+|'
-    r'\\b(exception|typeerror|referenceerror|syntaxerror|formatexception)\\b|'
-    r'\\b(econnreset|econnrefused|enotfound|errno)\\b|'
-    r'\\b(500 internal server error|bad gateway|service unavailable)\\b)',
+    r'xmlhttprequest|stack trace|stacktrace|\bat \S+\.dart:\d+|'
+    r'\b(exception|typeerror|referenceerror|syntaxerror|formatexception)\b|'
+    r'\b(econnreset|econnrefused|enotfound|errno)\b|'
+    r'\b(500 internal server error|bad gateway|service unavailable)\b)',
     caseSensitive: false,
   ).hasMatch(message);
   if (technicalDetail ||
       message.contains('<') ||
-      message.contains('\\n') ||
+      message.contains('\n') ||
       message.length > 180 ||
       message.isEmpty) {
     return fallback;
