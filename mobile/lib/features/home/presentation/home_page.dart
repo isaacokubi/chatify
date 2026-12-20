@@ -727,7 +727,7 @@ class _HomeState extends State<Home> {
     final role = context.watch<AppState>().user?['role']?.toString();
     final isAdmin = role?.trim().toLowerCase() == 'admin';
     final destinationKeys = homeDestinationKeysForRole(role);
-    final selectedTab = tab.clamp(0, destinationKeys.length - 1);
+    final selectedTab = tab.clamp(0, destinationKeys.length - 1).toInt();
     final activeDestination = destinationKeys[selectedTab];
     final titles = <String, String>{
       'chats': 'Chats',
