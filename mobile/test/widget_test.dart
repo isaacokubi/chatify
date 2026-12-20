@@ -97,6 +97,61 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
 }
 
 void main() {
+  test('home navigation is restricted to the signed-in role', () {
+    expect(
+      homeDestinationKeysForRole('admin'),
+      ['chats', 'contacts', 'profile', 'admin'],
+    );
+    expect(
+      homeDestinationKeysForRole('user'),
+      ['chats', 'business', 'contacts', 'profile', 'school'],
+    );
+    expect(
+      homeDestinationKeysForRole(null),
+      ['chats', 'business', 'contacts', 'profile', 'school'],
+    );
+  });
+
+  testWidgets('administrator home hides business and school modules',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/conversations') {
+        return http.Response('{"conversations":[],"total":0}', 200);
+      }
+      if (request.url.path == '/api/contacts') {
+        return http.Response('{"contacts":[],"total":0}', 200);
+      }
+      if (request.url.path == '/api/sparks') {
+        return http.Response('{"sparks":[]}', 200);
+      }
+      return http.Response('{}', 200);
+    });
+    final state = AppState(api: Api(client: client), autoInit: false)
+      ..api.token = 'admin-session'
+      ..user = {'id': 'admin-1', 'role': 'admin'};
+
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: state,
+      child: const MaterialApp(home: Home()),
+    ));
+    await tester.pumpAndSettle();
+
+    final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(
+      navigation.destinations.map((destination) => destination.label).toList(),
+      ['Chats', 'Contacts', 'Profile', 'Admin'],
+    );
+    expect(find.text('Business'), findsNothing);
+    expect(find.text('School'), findsNothing);
+    expect(find.byType(BusinessOwnerDashboard), findsNothing);
+    expect(find.byType(SchoolOwnerDashboard), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    client.close();
+    state.dispose();
+  });
+
   testWidgets(
       'Chatify exposes the professional light and dark color systems',
       (tester) async {
