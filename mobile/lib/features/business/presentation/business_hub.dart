@@ -1,8 +1,13 @@
 part of '../../../main.dart';
 
 class BusinessHub extends StatefulWidget {
-  const BusinessHub({super.key, this.initialTab = 0});
+  const BusinessHub({
+    super.key,
+    this.initialTab = 0,
+    this.initialOrganizationId,
+  });
   final int initialTab;
+  final String? initialOrganizationId;
   @override
   State<BusinessHub> createState() => _BusinessHubState();
 }
@@ -40,7 +45,8 @@ class _BusinessHubState extends State<BusinessHub> {
       final result = await app.api.call('GET', '/api/business/organizations');
       organizations = List<dynamic>.from(result['organizations'] ?? []);
       if (organizations.isNotEmpty) {
-        final currentId = organization?['_id']?.toString();
+        final currentId = widget.initialOrganizationId ??
+            organization?['_id']?.toString();
         organization = organizations.firstWhere(
           (item) => item is Map && item['_id']?.toString() == currentId,
           orElse: () => organizations.first,
