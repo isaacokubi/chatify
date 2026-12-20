@@ -1090,6 +1090,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chatify Control Center'), findsOneWidget);
     expect(find.text('Service health'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Businesses'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Businesses'), findsOneWidget);
     await tester.tap(find.text('People').first);
     await tester.pumpAndSettle();
