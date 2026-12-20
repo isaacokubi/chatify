@@ -1474,11 +1474,11 @@ class BusinessOwnerDashboard extends StatefulWidget {
   final OwnerDashboardApiCall apiCall;
   final String currentUserId;
   final VoidCallback onManage;
-  final VoidCallback? onOpenCatalog;
-  final VoidCallback? onOpenCustomers;
-  final VoidCallback? onOpenSales;
-  final VoidCallback? onOpenTasks;
-  final VoidCallback? onOpenTools;
+  final ValueChanged<String>? onOpenCatalog;
+  final ValueChanged<String>? onOpenCustomers;
+  final ValueChanged<String>? onOpenSales;
+  final ValueChanged<String>? onOpenTasks;
+  final ValueChanged<String>? onOpenTools;
 
   @override
   State<BusinessOwnerDashboard> createState() => _BusinessOwnerDashboardState();
@@ -1653,6 +1653,11 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
         ],
       ),
     );
+  }
+
+  VoidCallback _openBusinessSection(ValueChanged<String>? callback) {
+    final id = _organization?['_id']?.toString() ?? '';
+    return callback == null || id.isEmpty ? widget.onManage : () => callback(id);
   }
 
   Future<void> _payWorkspaceBilling(String billingType) async {
@@ -2061,27 +2066,27 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                         const _OwnerSectionHeading('Quick actions'),
                         Wrap(spacing: 8, runSpacing: 8, children: [
                           FilledButton.tonalIcon(
-                            onPressed: widget.onOpenSales ?? widget.onManage,
+                            onPressed: _openBusinessSection(widget.onOpenSales),
                             icon: const Icon(Icons.point_of_sale_outlined),
                             label: const Text('Create quotation'),
                           ),
                           FilledButton.tonalIcon(
-                            onPressed: widget.onOpenCatalog ?? widget.onManage,
+                            onPressed: _openBusinessSection(widget.onOpenCatalog),
                             icon: const Icon(Icons.add_box_outlined),
                             label: const Text('Add product / service'),
                           ),
                           FilledButton.tonalIcon(
-                            onPressed: widget.onOpenCustomers ?? widget.onManage,
+                            onPressed: _openBusinessSection(widget.onOpenCustomers),
                             icon: const Icon(Icons.person_add_alt_1),
                             label: const Text('Add customer'),
                           ),
                           OutlinedButton.icon(
-                            onPressed: widget.onOpenTasks ?? widget.onManage,
+                            onPressed: _openBusinessSection(widget.onOpenTasks),
                             icon: const Icon(Icons.add_task_outlined),
                             label: const Text('Create follow-up'),
                           ),
                           OutlinedButton.icon(
-                            onPressed: widget.onOpenTools ?? widget.onManage,
+                            onPressed: _openBusinessSection(widget.onOpenTools),
                             icon: const Icon(Icons.tune_outlined),
                             label: const Text('Business tools'),
                           ),
