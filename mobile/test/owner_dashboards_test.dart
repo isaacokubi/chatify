@@ -84,7 +84,8 @@ void main() {
         apiCall: api,
         currentUserId: 'owner-1',
         onManage: () {},
-        onOpenSales: () => salesOpened = true,
+        onOpenSales: (organizationId) =>
+            salesOpened = organizationId == 'business-actions',
       ),
     ));
     await tester.pumpAndSettle();
