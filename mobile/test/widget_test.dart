@@ -227,7 +227,7 @@ void main() {
     await tester.tap(find.text('Business workspace'));
     await tester.pumpAndSettle();
     expect(find.text('Create business workspace'), findsOneWidget);
-    await tester.pageBack();
+    Navigator.of(tester.element(find.text('Create business workspace'))).pop();
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Workspaces'));
