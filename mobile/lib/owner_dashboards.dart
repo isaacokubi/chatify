@@ -2099,19 +2099,19 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                 _OwnerActionTile(
                     icon: Icons.point_of_sale_outlined,
                     title: 'Sales & documents',
-                    onTap: widget.onOpenSales ?? widget.onManage),
+                    onTap: _openBusinessSection(widget.onOpenSales)),
                 _OwnerActionTile(
                     icon: Icons.people_alt_outlined,
                     title: 'Customers',
-                    onTap: widget.onOpenCustomers ?? widget.onManage),
+                    onTap: _openBusinessSection(widget.onOpenCustomers)),
                 _OwnerActionTile(
                     icon: Icons.inventory_2_outlined,
                     title: 'Products & stock',
-                    onTap: widget.onOpenCatalog ?? widget.onManage),
+                    onTap: _openBusinessSection(widget.onOpenCatalog)),
                 _OwnerActionTile(
                     icon: Icons.task_alt_outlined,
                     title: 'Tasks & support cases',
-                    onTap: widget.onOpenTasks ?? widget.onManage),
+                    onTap: _openBusinessSection(widget.onOpenTasks)),
                 FilledButton.icon(
                     onPressed: widget.onManage,
                     icon: const Icon(Icons.dashboard_customize_outlined),
