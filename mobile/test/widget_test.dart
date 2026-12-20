@@ -97,6 +97,23 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
 }
 
 void main() {
+  test('Chatify exposes the professional light and dark color systems', () async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>(
+        create: (_) => AppState(autoInit: false),
+        child: const ChatifyApp(),
+      ),
+    );
+
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.theme!.brightness, Brightness.light);
+    expect(app.theme!.colorScheme.primary, const Color(0xFF176477));
+    expect(app.theme!.colorScheme.secondary, const Color(0xFFAD7435));
+    expect(app.darkTheme!.brightness, Brightness.dark);
+    expect(app.darkTheme!.colorScheme.primary, const Color(0xFF79C7C2));
+    expect(app.darkTheme!.scaffoldBackgroundColor, const Color(0xFF0C1721));
+  });
+
   test('school fee payment method labels are stable and legacy-safe', () {
     expect(schoolPaymentMethodLabel('mpesa_paybill'), 'M-Pesa Paybill');
     expect(schoolPaymentMethodLabel('mpesa_till'), 'M-Pesa Till');
