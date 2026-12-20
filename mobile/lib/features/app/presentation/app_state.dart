@@ -98,23 +98,31 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     ready = false;
     restoreError = null;
-    try {
-      await api.restore().timeout(const Duration(seconds: 5));
-    } catch (error) {
-      // A storage plugin failure must not leave the app stuck on its splash.
-      restoreError =
-          'Could not restore the saved session: ${friendlyErrorMessage(error)}';
-    }
-    try {
-      final preferences = await SharedPreferences.getInstance()
-          .timeout(const Duration(seconds: 3));
-      themeMode = preferences.getBool('chatify_dark_mode') == false
-          ? ThemeMode.light
-          : ThemeMode.dark;
-    } catch (error) {
-      restoreError ??=
-          'Could not load local preferences: ${friendlyErrorMessage(error)}';
-    }
+    // Session restoration and local theme preferences are independent I/O.
+    // Run them together so one slow storage plugin does not delay the other.
+    await Future.wait<void>([
+      () async {
+        try {
+          await api.restore().timeout(const Duration(seconds: 5));
+        } catch (error) {
+          // A storage plugin failure must not leave the app stuck on its splash.
+          restoreError =
+              'Could not restore the saved session: ${friendlyErrorMessage(error)}';
+        }
+      }(),
+      () async {
+        try {
+          final preferences = await SharedPreferences.getInstance()
+              .timeout(const Duration(seconds: 3));
+          themeMode = preferences.getBool('chatify_dark_mode') == false
+              ? ThemeMode.light
+              : ThemeMode.dark;
+        } catch (error) {
+          restoreError ??=
+              'Could not load local preferences: ${friendlyErrorMessage(error)}';
+        }
+      }(),
+    ]);
     if (api.token != null) {
       try {
         user = Map<String, dynamic>.from((await api
