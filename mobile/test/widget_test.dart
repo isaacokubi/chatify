@@ -272,6 +272,47 @@ void main() {
     otherAccountClient.close();
   });
 
+  test('identical concurrent GET requests share one network request', () async {
+    final response = Completer<http.Response>();
+    var requestCount = 0;
+    final client = MockClient((_) {
+      requestCount++;
+      return response.future;
+    });
+    final api = Api(client: client)..token = 'coalesced-get-account';
+
+    final first = api.call('GET', '/api/profile');
+    final second = api.call('GET', '/api/profile');
+    await Future<void>.delayed(Duration.zero);
+    expect(requestCount, 1);
+
+    response.complete(http.Response('{"profile":{"id":"one"}}', 200));
+    final results = await Future.wait([first, second]);
+    expect(results[0], results[1]);
+    expect(requestCount, 1);
+    client.close();
+  });
+
+  test('payment initiation is never automatically replayed after timeout',
+      () async {
+    var requestCount = 0;
+    final client = MockClient((_) async {
+      requestCount++;
+      throw TimeoutException('gateway timed out');
+    });
+    final api = Api(client: client)..token = 'payment-timeout-account';
+
+    await expectLater(
+      api.call('POST', '/api/payments/payment-1/initiate', {
+        'phone': '254712345678',
+      }),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(requestCount, 1,
+        reason: 'A timeout may occur after Safaricom has received the request.');
+    client.close();
+  });
+
   test('cached GET responses expire after seven days', () async {
     var now = DateTime.utc(2026, 10, 23, 12);
     final client = MockClient((_) async => http.Response('{"value":1}', 200));
