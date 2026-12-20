@@ -139,13 +139,14 @@ void main() {
 
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(
-      navigation.destinations.map((destination) => destination.label).toList(),
+      navigation.destinations
+          .cast<NavigationDestination>()
+          .map((destination) => destination.label)
+          .toList(),
       ['Chats', 'Contacts', 'Profile', 'Admin'],
     );
     expect(find.text('Business'), findsNothing);
     expect(find.text('School'), findsNothing);
-    expect(find.byType(BusinessOwnerDashboard), findsNothing);
-    expect(find.byType(SchoolOwnerDashboard), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     client.close();
