@@ -184,6 +184,31 @@ void main() {
     returningUser.dispose();
   });
 
+  test('friendly errors hide transport and server implementation details', () {
+    expect(
+      friendlyErrorMessage(Exception('SocketException: Connection reset')),
+      'Connect to the internet or switch on Wi-Fi to continue.',
+    );
+    expect(
+      friendlyErrorMessage(ApiException(
+          500, 'MongoServerError: connection refused at db.internal:27017')),
+      'Service is temporarily unavailable. Please try again shortly.',
+    );
+    expect(
+      friendlyErrorMessage(ApiException(
+          400, 'FormatException: Unexpected token at package:chatify/api.dart')),
+      'Something went wrong. Please try again.',
+    );
+    expect(
+      friendlyErrorMessage(ApiException(400, 'This email is already registered.')),
+      'This email is already registered.',
+    );
+    expect(
+      friendlyErrorMessage(TimeoutException('request timed out')),
+      'Connect to the internet or switch on Wi-Fi to continue.',
+    );
+  });
+
   test('Business API hides technical HTML response details', () async {
     final api = Api(
       client: MockClient((_) async => http.Response(
