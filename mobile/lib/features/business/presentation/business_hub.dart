@@ -2354,15 +2354,58 @@ class _BusinessHubState extends State<BusinessHub> {
                 Icons.support_agent_outlined),
           ];
           if (compactLayout) {
-            final itemWidth = (constraints.maxWidth - 28) / 2;
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: metricItems
-                    .map((item) => SizedBox(width: itemWidth, child: item))
-                    .toList(growable: false),
+            // A two-row KPI grid consumes most of the vertical space on a
+            // phone before the workspace tabs can be used. Keep every KPI
+            // available in a compact horizontal strip instead.
+            final compactMetrics = [
+              ('Customers', metrics['customers'], Icons.people_outline),
+              ('Products / services', metrics['activeCatalogItems'],
+                Icons.inventory_2_outlined),
+              ('Open tasks', metrics['openTasks'], Icons.task_alt),
+              ('Open cases', metrics['openCases'],
+                Icons.support_agent_outlined),
+            ];
+            return SizedBox(
+              height: 76,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+                itemCount: compactMetrics.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final item = compactMetrics[index];
+                  return SizedBox(
+                    width: 148,
+                    child: Card(
+                      margin: EdgeInsets.zero,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          children: [
+                            Icon(item.$3, size: 20,
+                              color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(item.$1,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.labelSmall),
+                                  Text('${item.$2 ?? 0}',
+                                    style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             );
           }
