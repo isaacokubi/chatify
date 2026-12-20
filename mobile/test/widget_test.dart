@@ -114,6 +114,11 @@ void main() {
 
   testWidgets('administrator home hides business and school modules',
       (tester) async {
+    // Home includes the platform admin dashboard; give it a realistic phone
+    // viewport so the test checks role visibility rather than a tiny default
+    // test surface that can trigger unrelated layout overflows.
+    await tester.binding.setSurfaceSize(const Size(900, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
     final client = MockClient((request) async {
       if (request.url.path == '/api/conversations') {
