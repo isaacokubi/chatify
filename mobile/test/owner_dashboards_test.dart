@@ -56,6 +56,8 @@ void main() {
 
   testWidgets('business dashboard quick actions open the selected workspace tab',
       (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     var salesOpened = false;
     Future<Map<String, dynamic>> api(String method, String path,
         [Map<String, dynamic>? body]) async {
