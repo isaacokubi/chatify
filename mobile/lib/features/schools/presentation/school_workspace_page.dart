@@ -844,6 +844,55 @@ class _SchoolWorkspacePageState extends State<SchoolWorkspacePage> {
     required List<DataRow> rows,
   }) {
     return LayoutBuilder(builder: (context, constraints) {
+      // Wide tables are difficult to scan and operate on a phone. Present the
+      // same records as labelled cards on narrow screens, retaining every
+      // action cell and keeping the desktop/tablet DataTable unchanged.
+      if (constraints.maxWidth < 640) {
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Column(
+          children: rows.map((row) {
+            final cells = row.cells;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0;
+                        index < cells.length && index < columns.length;
+                        index++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            DefaultTextStyle(
+                              style: Theme.of(context).textTheme.labelSmall!
+                                  .copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                              child: columns[index].label,
+                            ),
+                            const SizedBox(height: 3),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: cells[index].child,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(growable: false),
+        );
+      }
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: ConstrainedBox(
