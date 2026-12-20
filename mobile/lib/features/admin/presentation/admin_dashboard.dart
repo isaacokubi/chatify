@@ -1613,6 +1613,60 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
           const SizedBox(height: 18),
           if (section == _AdminSection.overview) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Action center',
+                        style: theme.textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    const Text(
+                        'Open the queues and settings that let you operate the platform, not just monitor it.'),
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      FilledButton.icon(
+                        onPressed: () {
+                          setState(() => section = _AdminSection.approvals);
+                          loadApprovals();
+                        },
+                        icon: const Icon(Icons.fact_check_outlined),
+                        label: const Text('Review applications'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () {
+                          setState(() => section = _AdminSection.people);
+                          loadUsers();
+                        },
+                        icon: const Icon(Icons.manage_accounts_outlined),
+                        label: const Text('Manage accounts'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () {
+                          setState(() => section = _AdminSection.payments);
+                          loadPayments();
+                        },
+                        icon: const Icon(Icons.payments_outlined),
+                        label: const Text('Resolve payments'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          setState(() => section = _AdminSection.billing);
+                          loadWorkspaceBillingSettings();
+                          loadWorkspaceBillingRows();
+                          loadBackups();
+                        },
+                        icon: const Icon(Icons.tune_outlined),
+                        label: const Text('Billing & recovery settings'),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Text('Platform snapshot',
                 style: theme.textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w800)),
