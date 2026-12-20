@@ -2344,38 +2344,39 @@ class _BusinessHubState extends State<BusinessHub> {
             ],
           ),
         ),
-        if (!compactLayout)
-          SizedBox(
+        LayoutBuilder(builder: (context, constraints) {
+          final metricItems = [
+            metric('Customers', metrics['customers'], Icons.people_outline),
+            metric('Products / services', metrics['activeCatalogItems'],
+                Icons.inventory_2_outlined),
+            metric('Open tasks', metrics['openTasks'], Icons.task_alt),
+            metric('Open cases', metrics['openCases'],
+                Icons.support_agent_outlined),
+          ];
+          if (compactLayout) {
+            final itemWidth = (constraints.maxWidth - 28) / 2;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: metricItems
+                    .map((item) => SizedBox(width: itemWidth, child: item))
+                    .toList(growable: false),
+              ),
+            );
+          }
+          return SizedBox(
             height: 132,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              children: [
-                SizedBox(
-                  width: 142,
-                  child: metric(
-                      'Customers', metrics['customers'], Icons.people_outline),
-                ),
-                SizedBox(
-                  width: 142,
-                  child: metric(
-                      'Products / services',
-                      metrics['activeCatalogItems'],
-                      Icons.inventory_2_outlined),
-                ),
-                SizedBox(
-                  width: 142,
-                  child: metric(
-                      'Open tasks', metrics['openTasks'], Icons.task_alt),
-                ),
-                SizedBox(
-                  width: 142,
-                  child: metric('Open cases', metrics['openCases'],
-                      Icons.support_agent_outlined),
-                ),
-              ],
+              children: metricItems
+                  .map((item) => SizedBox(width: 142, child: item))
+                  .toList(growable: false),
             ),
-          ),
+          );
+        }),
         TabBar(
           isScrollable: true,
           labelColor: Theme.of(context).colorScheme.primary,
