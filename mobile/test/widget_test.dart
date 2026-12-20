@@ -97,7 +97,9 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
 }
 
 void main() {
-  testWidgets('Chatify exposes the professional light and dark color systems', (tester) async {
+  testWidgets(
+      'Chatify exposes the professional light and dark color systems',
+      (tester) async {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>(
         create: (_) => AppState(autoInit: false),
@@ -108,7 +110,7 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.theme!.brightness, Brightness.light);
     expect(app.theme!.colorScheme.primary, const Color(0xFF176477));
-    expect(app.theme!.colorScheme.secondary, const Color(0xFFAD7435));
+    expect(app.theme!.colorScheme.secondary, const Color(0xFF8C5A22));
     expect(app.darkTheme!.brightness, Brightness.dark);
     expect(app.darkTheme!.colorScheme.primary, const Color(0xFF79C7C2));
     expect(app.darkTheme!.scaffoldBackgroundColor, const Color(0xFF0C1721));
