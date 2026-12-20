@@ -656,7 +656,12 @@ void main() {
         contains('DELETE /api/business/organizations/org-1/catalog/catalog-1'));
     expect(find.text('Test Product'), findsNothing);
 
-    final customersTab = find.text('Customers').first;
+    // "Customers" also labels the KPI card above the tabs. Target the
+    // actual tab so the test exercises navigation rather than tapping a metric.
+    final customersTab = find.descendant(
+      of: find.byType(TabBar),
+      matching: find.text('Customers'),
+    );
     await tester.ensureVisible(customersTab);
     await tester.tap(customersTab);
     await tester.pumpAndSettle();
