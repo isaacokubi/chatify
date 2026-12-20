@@ -479,29 +479,45 @@ String friendlyErrorMessage(Object error,
       lower.contains('errno = 113') ||
       lower.contains('timed out') ||
       lower.contains('timeout');
-  if (offline) return 'Connect to the internet or switch on Wi-Fi to continue.';
   if (error is ApiException) {
-    if (error.statusCode == 408)
+    if (error.statusCode == 408) {
       return 'Connect to the internet or switch on Wi-Fi to continue.';
-    if (error.statusCode == 401)
+    }
+    if (error.statusCode == 401) {
       return 'Your session has expired. Please sign in again.';
-    if (error.statusCode == 403) return 'You don’t have permission to do that.';
-    if (error.statusCode == 404) return 'This information is not available.';
-    if (error.statusCode >= 500)
+    }
+    if (error.statusCode == 403) {
+      return 'You don’t have permission to do that.';
+    }
+    if (error.statusCode == 404) {
+      return 'This information is not available.';
+    }
+    if (error.statusCode >= 500) {
       return 'Service is temporarily unavailable. Please try again shortly.';
+    }
   }
-  if (lower.contains('format exception') ||
-      lower.contains('json') ||
-      lower.contains('html page') ||
-      lower.contains('http ') ||
-      lower.contains('api returned') ||
-      lower.contains('exception') ||
-      lower.contains('stack trace') ||
-      lower.contains('socket') ||
-      lower.contains('handshake')) {
+  if (offline) {
+    return 'Connect to the internet or switch on Wi-Fi to continue.';
+  }
+
+  // Keep clear validation and business messages, but never show implementation
+  // details, server paths, hostnames, stack traces, or raw transport diagnostics.
+  final technicalDetail = RegExp(
+    r'(#\d+\s|package:|file://|https?://|mongodb|mongoose|mongoservererror|'
+    r'socketexception|clientexception|handshakeexception|httpexception|'
+    r'xmlhttprequest|stack trace|stacktrace|\bat \S+\.dart:\d+|'
+    r'\b(exception|typeerror|referenceerror|syntaxerror|formatexception)\b|'
+    r'\b(econnreset|econnrefused|enotfound|errno)\b|'
+    r'\b(500 internal server error|bad gateway|service unavailable)\b)',
+    caseSensitive: false,
+  ).hasMatch(message);
+  if (technicalDetail ||
+      message.contains('<') ||
+      message.contains('\n') ||
+      message.length > 180 ||
+      message.isEmpty) {
     return fallback;
   }
-  if (message.isEmpty || message.length > 180) return fallback;
   return message;
 }
 

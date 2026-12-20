@@ -184,6 +184,31 @@ void main() {
     returningUser.dispose();
   });
 
+  test('friendly errors hide transport and server implementation details', () {
+    expect(
+      friendlyErrorMessage(Exception('SocketException: Connection reset')),
+      'Connect to the internet or switch on Wi-Fi to continue.',
+    );
+    expect(
+      friendlyErrorMessage(ApiException(
+          500, 'MongoServerError: connection refused at db.internal:27017')),
+      'Service is temporarily unavailable. Please try again shortly.',
+    );
+    expect(
+      friendlyErrorMessage(ApiException(
+          400, 'FormatException: Unexpected token at package:chatify/api.dart')),
+      'Something went wrong. Please try again.',
+    );
+    expect(
+      friendlyErrorMessage(ApiException(400, 'This email is already registered.')),
+      'This email is already registered.',
+    );
+    expect(
+      friendlyErrorMessage(TimeoutException('request timed out')),
+      'Connect to the internet or switch on Wi-Fi to continue.',
+    );
+  });
+
   test('Business API hides technical HTML response details', () async {
     final api = Api(
       client: MockClient((_) async => http.Response(
@@ -245,6 +270,47 @@ void main() {
     );
     offlineClient.close();
     otherAccountClient.close();
+  });
+
+  test('identical concurrent GET requests share one network request', () async {
+    final response = Completer<http.Response>();
+    var requestCount = 0;
+    final client = MockClient((_) {
+      requestCount++;
+      return response.future;
+    });
+    final api = Api(client: client)..token = 'coalesced-get-account';
+
+    final first = api.call('GET', '/api/profile');
+    final second = api.call('GET', '/api/profile');
+    await Future<void>.delayed(Duration.zero);
+    expect(requestCount, 1);
+
+    response.complete(http.Response('{"profile":{"id":"one"}}', 200));
+    final results = await Future.wait([first, second]);
+    expect(results[0], results[1]);
+    expect(requestCount, 1);
+    client.close();
+  });
+
+  test('payment initiation is never automatically replayed after timeout',
+      () async {
+    var requestCount = 0;
+    final client = MockClient((_) async {
+      requestCount++;
+      throw TimeoutException('gateway timed out');
+    });
+    final api = Api(client: client)..token = 'payment-timeout-account';
+
+    await expectLater(
+      api.call('POST', '/api/payments/payment-1/initiate', {
+        'phone': '254712345678',
+      }),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(requestCount, 1,
+        reason: 'A timeout may occur after Safaricom has received the request.');
+    client.close();
   });
 
   test('cached GET responses expire after seven days', () async {
