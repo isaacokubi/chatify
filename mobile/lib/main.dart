@@ -479,9 +479,6 @@ String friendlyErrorMessage(Object error,
       lower.contains('errno = 113') ||
       lower.contains('timed out') ||
       lower.contains('timeout');
-  if (offline) {
-    return 'Connect to the internet or switch on Wi-Fi to continue.';
-  }
   if (error is ApiException) {
     if (error.statusCode == 408) {
       return 'Connect to the internet or switch on Wi-Fi to continue.';
@@ -498,6 +495,9 @@ String friendlyErrorMessage(Object error,
     if (error.statusCode >= 500) {
       return 'Service is temporarily unavailable. Please try again shortly.';
     }
+  }
+  if (offline) {
+    return 'Connect to the internet or switch on Wi-Fi to continue.';
   }
 
   // Keep clear validation and business messages, but never show implementation
