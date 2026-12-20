@@ -1090,13 +1090,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chatify Control Center'), findsOneWidget);
     expect(find.text('Service health'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Businesses'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Businesses'), findsOneWidget);
-    await tester.tap(find.text('People').first);
+    expect(find.text('Action center'), findsOneWidget);
+    await tester.tap(find.text('Manage accounts'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(find.text('People and access'), findsOneWidget);
     expect(find.text('Amina'), findsOneWidget);
