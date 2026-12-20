@@ -527,7 +527,7 @@ void main() => runApp(ChangeNotifierProvider(
     create: (_) => AppState(), child: const ChatifyApp()));
 
 // Chatify's visual identity: calm navy foundations, confident teal actions,
- // and restrained warm-metal accents. Keep both brightness modes aligned.
+// and restrained warm-metal accents. Keep both brightness modes aligned.
 ThemeData _buildChatifyLightTheme() {
   const ink = Color(0xFF172B3A);
   const mutedInk = Color(0xFF526575);
@@ -535,7 +535,7 @@ ThemeData _buildChatifyLightTheme() {
   const teal = Color(0xFF176477);
   const tealSoft = Color(0xFFDDECEF);
   const border = Color(0xFFDCE5E9);
-  const bronze = Color(0xFFAD7435);
+  const bronze = Color(0xFF8C5A22);
   final colors = ColorScheme.fromSeed(
     seedColor: teal,
     brightness: Brightness.light,
