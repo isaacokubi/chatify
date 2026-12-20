@@ -908,9 +908,8 @@ class _HomeState extends State<Home> {
       if (isAdmin) 'admin': const AdminDashboard(),
     };
     return Scaffold(
-      // Keep Business discoverable from the primary chat screen as well as the
-      // dedicated bottom-navigation tab. This is especially helpful on web,
-      // where users may overlook the fifth navigation destination.
+      // Keep workspace creation discoverable from the primary chat screen,
+      // including for accounts that have not joined or created a workspace.
       // Workspace creation is available to every ordinary account, even
       // before it has a business or school membership. Dashboard tabs remain
       // membership-gated; this launcher is only an entry point to the existing
