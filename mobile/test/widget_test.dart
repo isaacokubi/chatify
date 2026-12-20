@@ -234,7 +234,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('School workspace'));
     await tester.pumpAndSettle();
-    expect(find.text('Create a school workspace'), findsOneWidget);
+    // SchoolWorkspacePage is the existing discovery and invitation flow
+    // for users without a membership; it does not create a school directly.
+    expect(find.text('School workspace'), findsOneWidget);
+    expect(find.text('Find your school'), findsOneWidget);
+    expect(find.text('Or join with an invitation code'), findsOneWidget);
+    expect(find.text('Join school'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     client.close();
