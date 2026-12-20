@@ -175,6 +175,73 @@ void main() {
   });
 
   testWidgets(
+      'ordinary accounts can discover and open business and school creation without memberships',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/api/business/organizations') {
+        return http.Response('{"organizations":[]}', 200);
+      }
+      if (request.method == 'GET' && request.url.path == '/api/schools') {
+        return http.Response('{"schools":[]}', 200);
+      }
+      if (request.method == 'GET' &&
+          request.url.path == '/api/schools/verification-requests') {
+        return http.Response('{"requests":[],"reviewer":false}', 200);
+      }
+      if (request.method == 'GET' && request.url.path == '/api/conversations') {
+        return http.Response('{"conversations":[],"total":0}', 200);
+      }
+      if (request.method == 'GET' && request.url.path == '/api/contacts') {
+        return http.Response('{"contacts":[],"total":0}', 200);
+      }
+      if (request.method == 'GET' && request.url.path == '/api/sparks') {
+        return http.Response('{"sparks":[]}', 200);
+      }
+      return http.Response('{}', 200);
+    });
+    final state = AppState(api: Api(client: client), autoInit: false)
+      ..api.token = 'ordinary-user-session'
+      ..user = {'id': 'ordinary-user', 'role': 'user'};
+
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: state,
+      child: const MaterialApp(home: Home()),
+    ));
+    await tester.pumpAndSettle();
+
+    // Workspace tabs remain hidden until membership exists, but creation is
+    // still discoverable from the ordinary user's primary chat screen.
+    expect(find.text('Business'), findsNothing);
+    expect(find.text('School'), findsNothing);
+    expect(find.text('Workspaces'), findsOneWidget);
+
+    await tester.tap(find.text('Workspaces'));
+    await tester.pumpAndSettle();
+    expect(find.text('Business workspace'), findsOneWidget);
+    expect(find.text('School workspace'), findsOneWidget);
+
+    await tester.tap(find.text('Business workspace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create business workspace'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Workspaces'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('School workspace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create a school workspace'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    client.close();
+    state.dispose();
+  });
+
+  testWidgets(
       'Chatify exposes the professional light and dark color systems',
       (tester) async {
     await tester.pumpWidget(
