@@ -1,5 +1,11 @@
 part of '../../../main.dart';
 
+// Logical tab IDs are kept stable for the Home state and chat actions. The
+// visible list is role-scoped so platform administrators never mount business
+// or school owner workspaces in their navigation stack.
+List<int> homeTabIndicesForRole(String? role) =>
+    role == 'admin' ? const [0, 2, 3, 5] : const [0, 1, 2, 3, 4];
+
 class Home extends StatefulWidget {
   const Home({super.key});
   @override
@@ -715,20 +721,79 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = context.watch<AppState>().user?['role'] == 'admin';
-    final titles = [
-      'Chats',
-      'Business',
-      'Contacts',
-      'Profile',
-      'School',
-      if (isAdmin) 'Admin'
+    final role = context.watch<AppState>().user?['role']?.toString();
+    final isAdmin = role == 'admin';
+    final visibleTabIds = homeTabIndicesForRole(role);
+    final selectedTabId = visibleTabIds.contains(tab) ? tab : 0;
+    const titles = {
+      0: 'Chats',
+      1: 'Business',
+      2: 'Contacts',
+      3: 'Profile',
+      4: 'School',
+      5: 'Admin',
+    };
+    final visiblePages = <Widget>[
+      for (final id in visibleTabIds)
+        switch (id) {
+          0 => _chatHub(),
+          1 => BusinessOwnerDashboard(
+              apiCall: (String method, String path,
+                      [Map<String, dynamic>? body]) =>
+                  app.api.call(method, path, body),
+              currentUserId:
+                  (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
+              onManage: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const BusinessHub(),
+              )),
+            ),
+          2 => _contacts(),
+          3 => const Profile(),
+          4 => SchoolOwnerDashboard(
+              apiCall: (String method, String path,
+                      [Map<String, dynamic>? body]) =>
+                  app.api.call(method, path, body),
+              currentUserId:
+                  (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
+              onManage: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const SchoolWorkspacePage(),
+              )),
+              onViewReceipts: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const SchoolWorkspacePage(initialSection: 8),
+              )),
+              onViewStudents: (schoolId) =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SchoolWorkspacePage(
+                    initialSection: 5, initialSchoolId: schoolId),
+              )),
+              onViewAttendance: (schoolId) =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SchoolWorkspacePage(
+                    initialSection: 6, initialSchoolId: schoolId),
+              )),
+              onViewFees: (schoolId) =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SchoolWorkspacePage(
+                    initialSection: 2, initialSchoolId: schoolId),
+              )),
+              onViewMembers: (schoolId) =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SchoolWorkspacePage(
+                    initialSection: 3, initialSchoolId: schoolId),
+              )),
+            ),
+          5 => const AdminDashboard(),
+          _ => const SizedBox.shrink(),
+        },
     ];
     return Scaffold(
       // Keep Business discoverable from the primary chat screen as well as the
       // dedicated bottom-navigation tab. This is especially helpful on web,
       // where users may overlook the fifth navigation destination.
-      floatingActionButton: tab == 0
+      floatingActionButton: !isAdmin && selectedTabId == 0
           ? FloatingActionButton.extended(
               heroTag: 'open-business-workspace',
               onPressed: () => setState(() => tab = 1),
@@ -746,7 +811,9 @@ class _HomeState extends State<Home> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                tab == 0 && showMemoriesInChats ? 'Memories' : titles[tab],
+                selectedTabId == 0 && showMemoriesInChats
+                    ? 'Memories'
+                    : titles[selectedTabId]!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -774,7 +841,7 @@ class _HomeState extends State<Home> {
                   context.read<AppState>().logout();
                   break;
                 case 'business':
-                  setState(() => tab = 1);
+                  if (!isAdmin) setState(() => tab = 1);
                   break;
                 case 'explore_stores':
                   Navigator.of(context).push(MaterialPageRoute<void>(
@@ -838,7 +905,7 @@ class _HomeState extends State<Home> {
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
-              if (tab != 1)
+              if (!isAdmin && selectedTabId != 1)
                 const PopupMenuItem(
                   value: 'business',
                   child: ListTile(
@@ -955,84 +1022,35 @@ class _HomeState extends State<Home> {
             ]),
           ),
         Expanded(
-          child: IndexedStack(index: tab, children: [
-            _chatHub(),
-            BusinessOwnerDashboard(
-              apiCall: (String method, String path,
-                      [Map<String, dynamic>? body]) =>
-                  app.api.call(method, path, body),
-              currentUserId:
-                  (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
-              onManage: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const BusinessHub(),
-              )),
-            ),
-            _contacts(),
-            const Profile(),
-            SchoolOwnerDashboard(
-              apiCall: (String method, String path,
-                      [Map<String, dynamic>? body]) =>
-                  app.api.call(method, path, body),
-              currentUserId:
-                  (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
-              onManage: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const SchoolWorkspacePage(),
-              )),
-              onViewReceipts: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const SchoolWorkspacePage(initialSection: 8),
-              )),
-              onViewStudents: (schoolId) =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(
-                    initialSection: 5, initialSchoolId: schoolId),
-              )),
-              onViewAttendance: (schoolId) =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(
-                    initialSection: 6, initialSchoolId: schoolId),
-              )),
-              onViewFees: (schoolId) =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(
-                    initialSection: 2, initialSchoolId: schoolId),
-              )),
-              onViewMembers: (schoolId) =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(
-                    initialSection: 3, initialSchoolId: schoolId),
-              )),
-            ),
-            if (isAdmin) const AdminDashboard()
-          ]),
+          child: IndexedStack(
+            index: visibleTabIds.indexOf(selectedTabId),
+            children: visiblePages,
+          ),
         ),
       ]),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) {
+        selectedIndex: visibleTabIds.indexOf(selectedTabId),
+        onDestinationSelected: (visibleIndex) {
+          final logicalTabId = visibleTabIds[visibleIndex];
           setState(() {
-            tab = i;
-            if (i == 0) showMemoriesInChats = false;
+            tab = logicalTabId;
+            if (logicalTabId == 0) showMemoriesInChats = false;
           });
-          if (i == 0) loadChats();
+          if (logicalTabId == 0) loadChats();
         },
         destinations: [
-          NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline), label: 'Chats'),
-          NavigationDestination(
-              icon: Icon(Icons.business_center_outlined), label: 'Business'),
-          NavigationDestination(
-              icon: Icon(Icons.people_outline), label: 'Contacts'),
-          NavigationDestination(
-              icon: Icon(Icons.person_outline), label: 'Profile'),
-          const NavigationDestination(
-              icon: Icon(Icons.school_outlined), label: 'School'),
-          if (isAdmin)
-            const NavigationDestination(
-                icon: Icon(Icons.admin_panel_settings_outlined),
-                label: 'Admin'),
+          for (final id in visibleTabIds)
+            NavigationDestination(
+              icon: Icon(switch (id) {
+                0 => Icons.chat_bubble_outline,
+                1 => Icons.business_center_outlined,
+                2 => Icons.people_outline,
+                3 => Icons.person_outline,
+                4 => Icons.school_outlined,
+                _ => Icons.admin_panel_settings_outlined,
+              }),
+              label: titles[id]!,
+            ),
         ],
       ),
     );
