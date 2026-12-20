@@ -1051,7 +1051,7 @@ class _ChatState extends State<Chat> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text(
-                    'Message could not be sent or safely queued: $queueError')));
+                    'Message could not be sent or safely queued. Please check your connection and try again.')));
           }
         }
       } else if (mounted) {
