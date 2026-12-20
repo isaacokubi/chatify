@@ -104,11 +104,27 @@ void main() {
     );
     expect(
       homeDestinationKeysForRole('user'),
+      ['chats', 'contacts', 'profile'],
+    );
+    expect(
+      homeDestinationKeysForRole('user', includeBusiness: true),
+      ['chats', 'business', 'contacts', 'profile'],
+    );
+    expect(
+      homeDestinationKeysForRole('user', includeSchool: true),
+      ['chats', 'contacts', 'profile', 'school'],
+    );
+    expect(
+      homeDestinationKeysForRole(
+        'user',
+        includeBusiness: true,
+        includeSchool: true,
+      ),
       ['chats', 'business', 'contacts', 'profile', 'school'],
     );
     expect(
       homeDestinationKeysForRole(null),
-      ['chats', 'business', 'contacts', 'profile', 'school'],
+      ['chats', 'contacts', 'profile'],
     );
   });
 
@@ -1090,8 +1106,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chatify Control Center'), findsOneWidget);
     expect(find.text('Service health'), findsOneWidget);
-    expect(find.text('Businesses'), findsOneWidget);
-    await tester.tap(find.text('People').first);
+    expect(find.text('Action center'), findsOneWidget);
+    await tester.tap(find.text('Manage accounts'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(find.text('People and access'), findsOneWidget);
     expect(find.text('Amina'), findsOneWidget);

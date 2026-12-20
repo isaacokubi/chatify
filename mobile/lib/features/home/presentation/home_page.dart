@@ -1,12 +1,22 @@
 part of '../../../main.dart';
 
-// Keep the signed-in administrator in the platform workspace only.
-// Business and school owner workspaces are not administrator navigation modules.
-List<String> homeDestinationKeysForRole(String? role) {
+// Workspace destinations are included only after the authenticated account's
+// memberships have been resolved. Standard chat accounts do not see empty modules.
+List<String> homeDestinationKeysForRole(
+  String? role, {
+  bool includeBusiness = false,
+  bool includeSchool = false,
+}) {
   if (role?.trim().toLowerCase() == 'admin') {
     return const ['chats', 'contacts', 'profile', 'admin'];
   }
-  return const ['chats', 'business', 'contacts', 'profile', 'school'];
+  return [
+    'chats',
+    if (includeBusiness) 'business',
+    'contacts',
+    'profile',
+    if (includeSchool) 'school',
+  ];
 }
 
 class Home extends StatefulWidget {
@@ -20,6 +30,9 @@ class _HomeState extends State<Home> {
   AppState? _observedAppState;
   int tab = 0;
   bool showMemoriesInChats = false;
+  bool _workspaceAccessLoaded = false;
+  bool _hasBusinessAccess = false, _ownsBusiness = false;
+  bool _hasSchoolAccess = false, _ownsSchool = false;
   static const int _homePageSize = 20;
   int chatPage = 1,
       chatTotal = 0,
@@ -64,6 +77,45 @@ class _HomeState extends State<Home> {
     loadChats();
     loadSavedContacts();
     loadSparks();
+    unawaited(_loadWorkspaceAccess());
+  }
+
+  Future<void> _loadWorkspaceAccess() async {
+    final role = app.user?['role']?.toString().trim().toLowerCase();
+    if (role == 'admin') {
+      if (mounted) setState(() => _workspaceAccessLoaded = true);
+      return;
+    }
+    final userId = (app.user?['id'] ?? app.user?['_id'] ?? '').toString();
+    try {
+      final results = await Future.wait<Map<String, dynamic>>([
+        app.api.call('GET', '/api/business/organizations')
+            .catchError((_) => <String, dynamic>{}),
+        app.api.call('GET', '/api/schools')
+            .catchError((_) => <String, dynamic>{}),
+      ]);
+      final organizations = (results[0]['organizations'] as List? ?? const [])
+          .whereType<Map>()
+          .toList();
+      final schools = (results[1]['schools'] as List? ?? const [])
+          .whereType<Map>()
+          .toList();
+      String idOf(dynamic value) => value is Map
+          ? (value['_id'] ?? value['id'] ?? '').toString()
+          : (value ?? '').toString();
+      if (!mounted) return;
+      setState(() {
+        _hasBusinessAccess = organizations.isNotEmpty;
+        _ownsBusiness = organizations.any(
+          (organization) => idOf(organization['ownerId']) == userId,
+        );
+        _hasSchoolAccess = schools.isNotEmpty;
+        _ownsSchool = schools.any((school) => school['isOwner'] == true);
+        _workspaceAccessLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _workspaceAccessLoaded = true);
+    }
   }
 
   void _toggleConversationSelection(String id) {
@@ -726,7 +778,11 @@ class _HomeState extends State<Home> {
   Widget build(BuildContext context) {
     final role = context.watch<AppState>().user?['role']?.toString();
     final isAdmin = role?.trim().toLowerCase() == 'admin';
-    final destinationKeys = homeDestinationKeysForRole(role);
+    final destinationKeys = homeDestinationKeysForRole(
+      role,
+      includeBusiness: !isAdmin && _workspaceAccessLoaded && _hasBusinessAccess,
+      includeSchool: !isAdmin && _workspaceAccessLoaded && _hasSchoolAccess,
+    );
     final selectedTab = tab.clamp(0, destinationKeys.length - 1).toInt();
     final activeDestination = destinationKeys[selectedTab];
     final titles = <String, String>{
@@ -739,7 +795,7 @@ class _HomeState extends State<Home> {
     };
     final pagesByKey = <String, Widget>{
       'chats': _chatHub(),
-      if (!isAdmin)
+      if (!isAdmin && _hasBusinessAccess && _ownsBusiness)
         'business': BusinessOwnerDashboard(
           apiCall: (String method, String path,
                   [Map<String, dynamic>? body]) =>
@@ -749,10 +805,47 @@ class _HomeState extends State<Home> {
           onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => const BusinessHub(),
           )),
+          onOpenCatalog: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 0,
+              initialOrganizationId: organizationId,
+            ),
+          )),
+          onOpenCustomers: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 1,
+              initialOrganizationId: organizationId,
+            ),
+          )),
+          onOpenSales: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 2,
+              initialOrganizationId: organizationId,
+            ),
+          )),
+          onOpenTasks: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 3,
+              initialOrganizationId: organizationId,
+            ),
+          )),
+          onOpenTools: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 4,
+              initialOrganizationId: organizationId,
+            ),
+          )),
         ),
+      if (!isAdmin && _hasBusinessAccess && !_ownsBusiness)
+        'business': const BusinessHub(),
       'contacts': _contacts(),
       'profile': const Profile(),
-      if (!isAdmin)
+      if (!isAdmin && _hasSchoolAccess && _ownsSchool)
         'school': SchoolOwnerDashboard(
           apiCall: (String method, String path,
                   [Map<String, dynamic>? body]) =>
@@ -795,14 +888,33 @@ class _HomeState extends State<Home> {
               ),
             ),
           ),
+          onViewMessages: (schoolId) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SchoolWorkspacePage(
+                initialSection: 0, initialSchoolId: schoolId,
+              ),
+            ),
+          ),
+          onViewAcademics: (schoolId) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SchoolWorkspacePage(
+                initialSection: 7, initialSchoolId: schoolId,
+              ),
+            ),
+          ),
         ),
+      if (!isAdmin && _hasSchoolAccess && !_ownsSchool)
+        'school': const SchoolWorkspacePage(),
       if (isAdmin) 'admin': const AdminDashboard(),
     };
     return Scaffold(
       // Keep Business discoverable from the primary chat screen as well as the
       // dedicated bottom-navigation tab. This is especially helpful on web,
       // where users may overlook the fifth navigation destination.
-      floatingActionButton: !isAdmin && activeDestination == 'chats'
+      floatingActionButton: !isAdmin &&
+          _workspaceAccessLoaded &&
+          _hasBusinessAccess &&
+          activeDestination == 'chats'
           ? FloatingActionButton.extended(
               heroTag: 'open-business-workspace',
               onPressed: () => setState(
@@ -813,7 +925,11 @@ class _HomeState extends State<Home> {
             )
           : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      appBar: AppBar(
+      appBar: activeDestination == 'school' &&
+              _hasSchoolAccess &&
+              !_ownsSchool
+          ? null
+          : AppBar(
         toolbarHeight: 64,
         titleSpacing: 16,
         title: Row(
@@ -853,7 +969,7 @@ class _HomeState extends State<Home> {
                   context.read<AppState>().logout();
                   break;
                 case 'business':
-                  if (!isAdmin) {
+                  if (destinationKeys.contains('business')) {
                     setState(() => tab = destinationKeys.indexOf('business'));
                   }
                   break;
@@ -919,7 +1035,8 @@ class _HomeState extends State<Home> {
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
-              if (!isAdmin && activeDestination != 'business')
+              if (destinationKeys.contains('business') &&
+                  activeDestination != 'business')
                 const PopupMenuItem(
                   value: 'business',
                   child: ListTile(

@@ -1,7 +1,13 @@
 part of '../../../main.dart';
 
 class BusinessHub extends StatefulWidget {
-  const BusinessHub({super.key});
+  const BusinessHub({
+    super.key,
+    this.initialTab = 0,
+    this.initialOrganizationId,
+  });
+  final int initialTab;
+  final String? initialOrganizationId;
   @override
   State<BusinessHub> createState() => _BusinessHubState();
 }
@@ -39,7 +45,8 @@ class _BusinessHubState extends State<BusinessHub> {
       final result = await app.api.call('GET', '/api/business/organizations');
       organizations = List<dynamic>.from(result['organizations'] ?? []);
       if (organizations.isNotEmpty) {
-        final currentId = organization?['_id']?.toString();
+        final currentId = widget.initialOrganizationId ??
+            organization?['_id']?.toString();
         organization = organizations.firstWhere(
           (item) => item is Map && item['_id']?.toString() == currentId,
           orElse: () => organizations.first,
@@ -2157,6 +2164,7 @@ class _BusinessHubState extends State<BusinessHub> {
     final metrics = dashboard;
     final compactLayout = MediaQuery.sizeOf(context).width < 600;
     return DefaultTabController(
+      initialIndex: widget.initialTab.clamp(0, 4).toInt(),
       length: 5,
       child: Column(children: [
         // Keep the workspace controls compact so the catalogue and customer

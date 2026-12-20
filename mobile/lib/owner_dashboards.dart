@@ -186,6 +186,8 @@ class SchoolOwnerDashboard extends StatefulWidget {
     this.onViewAttendance,
     this.onViewFees,
     this.onViewMembers,
+    this.onViewMessages,
+    this.onViewAcademics,
   });
   final OwnerDashboardApiCall apiCall;
   final String currentUserId;
@@ -195,6 +197,8 @@ class SchoolOwnerDashboard extends StatefulWidget {
   final ValueChanged<String>? onViewAttendance;
   final ValueChanged<String>? onViewFees;
   final ValueChanged<String>? onViewMembers;
+  final ValueChanged<String>? onViewMessages;
+  final ValueChanged<String>? onViewAcademics;
 
   @override
   State<SchoolOwnerDashboard> createState() => _SchoolOwnerDashboardState();
@@ -667,6 +671,52 @@ class _SchoolOwnerDashboardState extends State<SchoolOwnerDashboard> {
                 )),
               ],
               if (!_billingLocked) ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Quick actions',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 10),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          FilledButton.tonalIcon(
+                            onPressed: _openSchoolSection(widget.onViewStudents),
+                            icon: const Icon(Icons.person_add_alt_1),
+                            label: const Text('Admissions & students'),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: _openSchoolSection(widget.onViewAttendance),
+                            icon: const Icon(Icons.fact_check_outlined),
+                            label: const Text('Take attendance'),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: _openSchoolSection(widget.onViewFees),
+                            icon: const Icon(Icons.account_balance_wallet_outlined),
+                            label: const Text('Manage fees'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _openSchoolSection(widget.onViewAcademics),
+                            icon: const Icon(Icons.school_outlined),
+                            label: const Text('Assessments'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _openSchoolSection(widget.onViewMessages),
+                            icon: const Icon(Icons.campaign_outlined),
+                            label: const Text('School messages'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: widget.onViewReceipts ?? widget.onManage,
+                            icon: const Icon(Icons.receipt_long_outlined),
+                            label: const Text('Receipts'),
+                          ),
+                        ]),
+                      ],
+                    ),
+                  ),
+                ),
                 Text('School control centre',
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
@@ -1415,10 +1465,20 @@ class BusinessOwnerDashboard extends StatefulWidget {
     required this.apiCall,
     required this.currentUserId,
     required this.onManage,
+    this.onOpenCatalog,
+    this.onOpenCustomers,
+    this.onOpenSales,
+    this.onOpenTasks,
+    this.onOpenTools,
   });
   final OwnerDashboardApiCall apiCall;
   final String currentUserId;
   final VoidCallback onManage;
+  final ValueChanged<String>? onOpenCatalog;
+  final ValueChanged<String>? onOpenCustomers;
+  final ValueChanged<String>? onOpenSales;
+  final ValueChanged<String>? onOpenTasks;
+  final ValueChanged<String>? onOpenTools;
 
   @override
   State<BusinessOwnerDashboard> createState() => _BusinessOwnerDashboardState();
@@ -1593,6 +1653,11 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
         ],
       ),
     );
+  }
+
+  VoidCallback _openBusinessSection(ValueChanged<String>? callback) {
+    final id = _organization?['_id']?.toString() ?? '';
+    return callback == null || id.isEmpty ? widget.onManage : () => callback(id);
   }
 
   Future<void> _payWorkspaceBilling(String billingType) async {
@@ -1992,23 +2057,61 @@ class _BusinessOwnerDashboardState extends State<BusinessOwnerDashboard> {
                       child: ListTile(
                           leading: Icon(Icons.check_circle_outline),
                           title: Text('No low-stock alerts'))),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const _OwnerSectionHeading('Quick actions'),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          FilledButton.tonalIcon(
+                            onPressed: _openBusinessSection(widget.onOpenSales),
+                            icon: const Icon(Icons.point_of_sale_outlined),
+                            label: const Text('Create quotation'),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: _openBusinessSection(widget.onOpenCatalog),
+                            icon: const Icon(Icons.add_box_outlined),
+                            label: const Text('Add product / service'),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: _openBusinessSection(widget.onOpenCustomers),
+                            icon: const Icon(Icons.person_add_alt_1),
+                            label: const Text('Add customer'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _openBusinessSection(widget.onOpenTasks),
+                            icon: const Icon(Icons.add_task_outlined),
+                            label: const Text('Create follow-up'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _openBusinessSection(widget.onOpenTools),
+                            icon: const Icon(Icons.tune_outlined),
+                            label: const Text('Business tools'),
+                          ),
+                        ]),
+                      ],
+                    ),
+                  ),
+                ),
                 const _OwnerSectionHeading('Manage your business'),
                 _OwnerActionTile(
                     icon: Icons.point_of_sale_outlined,
                     title: 'Sales & documents',
-                    onTap: widget.onManage),
+                    onTap: _openBusinessSection(widget.onOpenSales)),
                 _OwnerActionTile(
                     icon: Icons.people_alt_outlined,
                     title: 'Customers',
-                    onTap: widget.onManage),
+                    onTap: _openBusinessSection(widget.onOpenCustomers)),
                 _OwnerActionTile(
                     icon: Icons.inventory_2_outlined,
                     title: 'Products & stock',
-                    onTap: widget.onManage),
+                    onTap: _openBusinessSection(widget.onOpenCatalog)),
                 _OwnerActionTile(
                     icon: Icons.task_alt_outlined,
                     title: 'Tasks & support cases',
-                    onTap: widget.onManage),
+                    onTap: _openBusinessSection(widget.onOpenTasks)),
                 FilledButton.icon(
                     onPressed: widget.onManage,
                     icon: const Icon(Icons.dashboard_customize_outlined),
