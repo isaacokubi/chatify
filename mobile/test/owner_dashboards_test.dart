@@ -3,6 +3,98 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:chatify/owner_dashboards.dart';
 
 void main() {
+  testWidgets('school dashboard quick actions open the selected operation',
+      (tester) async {
+    var academicsOpened = false;
+    Future<Map<String, dynamic>> api(String method, String path,
+        [Map<String, dynamic>? body]) async {
+      if (path == '/api/schools') {
+        return {
+          'schools': [
+            {
+              'id': 'school-actions',
+              'name': 'Action School',
+              'code': 'ACT',
+              'role': 'admin',
+              'isOwner': true,
+            }
+          ]
+        };
+      }
+      if (path.contains('/dashboard-summary')) {
+        return {
+          'summary': {
+            'activeStudents': 3,
+            'admissionsThisMonth': 1,
+            'members': 2,
+            'staff': 1,
+            'attendance': {'present': 2, 'absent': 1, 'late': 0, 'excused': 0, 'total': 3},
+            'fees': {'charged': 3000, 'paid': 2000, 'outstanding': 1000, 'overpaid': 0, 'charges': 3},
+          }
+        };
+      }
+      return {};
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: SchoolOwnerDashboard(
+        apiCall: api,
+        currentUserId: 'owner-1',
+        onManage: () {},
+        onViewAcademics: (_) => academicsOpened = true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.widgetWithText(OutlinedButton, 'Assessments'),
+      350,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Assessments'));
+    expect(academicsOpened, isTrue);
+  });
+
+  testWidgets('business dashboard quick actions open the selected workspace tab',
+      (tester) async {
+    var salesOpened = false;
+    Future<Map<String, dynamic>> api(String method, String path,
+        [Map<String, dynamic>? body]) async {
+      if (path == '/api/business/organizations') {
+        return {
+          'organizations': [
+            {
+              '_id': 'business-actions',
+              'ownerId': 'owner-1',
+              'name': 'Action Business',
+              'industry': 'retail',
+              'currency': 'KES',
+              'branches': [],
+            }
+          ]
+        };
+      }
+      if (path.endsWith('/dashboard')) return {'metrics': {'customers': 2}};
+      return {};
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: BusinessOwnerDashboard(
+        apiCall: api,
+        currentUserId: 'owner-1',
+        onManage: () {},
+        onOpenSales: () => salesOpened = true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilledButton, 'Create quotation'),
+      350,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Create quotation'));
+    expect(salesOpened, isTrue);
+  });
+
   Future<void> scrollBusinessDashboardToBottom(WidgetTester tester) async {
     final dashboardList = find.byType(ListView).first;
     for (var attempt = 0; attempt < 6; attempt++) {
