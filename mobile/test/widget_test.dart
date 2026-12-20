@@ -104,11 +104,27 @@ void main() {
     );
     expect(
       homeDestinationKeysForRole('user'),
+      ['chats', 'contacts', 'profile'],
+    );
+    expect(
+      homeDestinationKeysForRole('user', includeBusiness: true),
+      ['chats', 'business', 'contacts', 'profile'],
+    );
+    expect(
+      homeDestinationKeysForRole('user', includeSchool: true),
+      ['chats', 'contacts', 'profile', 'school'],
+    );
+    expect(
+      homeDestinationKeysForRole(
+        'user',
+        includeBusiness: true,
+        includeSchool: true,
+      ),
       ['chats', 'business', 'contacts', 'profile', 'school'],
     );
     expect(
       homeDestinationKeysForRole(null),
-      ['chats', 'business', 'contacts', 'profile', 'school'],
+      ['chats', 'contacts', 'profile'],
     );
   });
 
