@@ -724,10 +724,9 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = context.watch<AppState>().user?['role'] == 'admin';
-    final destinationKeys = homeDestinationKeysForRole(
-      context.watch<AppState>().user?['role']?.toString(),
-    );
+    final role = context.watch<AppState>().user?['role']?.toString();
+    final isAdmin = role?.trim().toLowerCase() == 'admin';
+    final destinationKeys = homeDestinationKeysForRole(role);
     final selectedTab = tab.clamp(0, destinationKeys.length - 1);
     final activeDestination = destinationKeys[selectedTab];
     final titles = <String, String>{
@@ -806,7 +805,9 @@ class _HomeState extends State<Home> {
       floatingActionButton: !isAdmin && activeDestination == 'chats'
           ? FloatingActionButton.extended(
               heroTag: 'open-business-workspace',
-              onPressed: () => setState(() => tab = destinationKeys.indexOf('business')),
+              onPressed: () => setState(
+                () => tab = destinationKeys.indexOf('business'),
+              ),
               icon: const Icon(Icons.business_center_outlined),
               label: const Text('Business'),
             )
@@ -929,30 +930,34 @@ class _HomeState extends State<Home> {
                 ),
               if (!isAdmin)
                 const PopupMenuItem(
-                value: 'explore_stores',
-                child: ListTile(
-                  leading: Icon(Icons.storefront_outlined),
-                  title: Text('Explore stores'),
-                  contentPadding: EdgeInsets.zero,
+                  value: 'explore_stores',
+                  child: ListTile(
+                    leading: Icon(Icons.storefront_outlined),
+                    title: Text('Explore stores'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
-              ),
-              if (!isAdmin) const PopupMenuItem(
-                value: 'payments',
-                child: ListTile(
-                  leading: Icon(Icons.account_balance_wallet_outlined),
-                  title: Text('Payment history'),
-                  contentPadding: EdgeInsets.zero,
+              if (!isAdmin)
+                const PopupMenuItem(
+                  value: 'payments',
+                  child: ListTile(
+                    leading: Icon(Icons.account_balance_wallet_outlined),
+                    title: Text('Payment history'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
-              ),
-              if (!isAdmin) const PopupMenuItem(
-                value: 'qr',
-                child: ListTile(
-                  leading: Icon(Icons.qr_code_scanner),
-                  title: Text('Pay by QR'),
-                  contentPadding: EdgeInsets.zero,
+              if (!isAdmin)
+                const PopupMenuItem(
+                  value: 'qr',
+                  child: ListTile(
+                    leading: Icon(Icons.qr_code_scanner),
+                    title: Text('Pay by QR'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
-              ),
-              if (activeDestination == 'chats' && !showMemoriesInChats && selectingChats) ...[
+              if (activeDestination == 'chats' &&
+                  !showMemoriesInChats &&
+                  selectingChats) ...[
                 const PopupMenuItem(
                   value: 'select_all',
                   child: ListTile(
@@ -978,7 +983,8 @@ class _HomeState extends State<Home> {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-              ] else if (activeDestination == 'chats' && !showMemoriesInChats) ...[
+              ] else if (activeDestination == 'chats' &&
+                  !showMemoriesInChats) ...[
                 const PopupMenuItem(
                   value: 'select_chats',
                   child: ListTile(
