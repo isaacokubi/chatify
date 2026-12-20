@@ -1,5 +1,14 @@
 part of '../../../main.dart';
 
+// Keep the signed-in administrator in the platform workspace only.
+// Business and school owner workspaces are not administrator navigation modules.
+List<String> homeDestinationKeysForRole(String? role) {
+  if (role?.trim().toLowerCase() == 'admin') {
+    return const ['chats', 'contacts', 'profile', 'admin'];
+  }
+  return const ['chats', 'business', 'contacts', 'profile', 'school'];
+}
+
 class Home extends StatefulWidget {
   const Home({super.key});
   @override
@@ -716,22 +725,88 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) {
     final isAdmin = context.watch<AppState>().user?['role'] == 'admin';
-    final titles = [
-      'Chats',
-      'Business',
-      'Contacts',
-      'Profile',
-      'School',
-      if (isAdmin) 'Admin'
-    ];
+    final destinationKeys = homeDestinationKeysForRole(
+      context.watch<AppState>().user?['role']?.toString(),
+    );
+    final selectedTab = tab.clamp(0, destinationKeys.length - 1);
+    final activeDestination = destinationKeys[selectedTab];
+    final titles = <String, String>{
+      'chats': 'Chats',
+      'business': 'Business',
+      'contacts': 'Contacts',
+      'profile': 'Profile',
+      'school': 'School',
+      'admin': 'Admin',
+    };
+    final pagesByKey = <String, Widget>{
+      'chats': _chatHub(),
+      if (!isAdmin)
+        'business': BusinessOwnerDashboard(
+          apiCall: (String method, String path,
+                  [Map<String, dynamic>? body]) =>
+              app.api.call(method, path, body),
+          currentUserId:
+              (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
+          onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const BusinessHub(),
+          )),
+        ),
+      'contacts': _contacts(),
+      'profile': const Profile(),
+      if (!isAdmin)
+        'school': SchoolOwnerDashboard(
+          apiCall: (String method, String path,
+                  [Map<String, dynamic>? body]) =>
+              app.api.call(method, path, body),
+          currentUserId:
+              (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
+          onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const SchoolWorkspacePage(),
+          )),
+          onViewReceipts: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const SchoolWorkspacePage(initialSection: 8),
+            ),
+          ),
+          onViewStudents: (schoolId) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SchoolWorkspacePage(
+                initialSection: 5, initialSchoolId: schoolId,
+              ),
+            ),
+          ),
+          onViewAttendance: (schoolId) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SchoolWorkspacePage(
+                initialSection: 6, initialSchoolId: schoolId,
+              ),
+            ),
+          ),
+          onViewFees: (schoolId) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SchoolWorkspacePage(
+                initialSection: 2, initialSchoolId: schoolId,
+              ),
+            ),
+          ),
+          onViewMembers: (schoolId) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SchoolWorkspacePage(
+                initialSection: 3, initialSchoolId: schoolId,
+              ),
+            ),
+          ),
+        ),
+      if (isAdmin) 'admin': const AdminDashboard(),
+    };
     return Scaffold(
       // Keep Business discoverable from the primary chat screen as well as the
       // dedicated bottom-navigation tab. This is especially helpful on web,
       // where users may overlook the fifth navigation destination.
-      floatingActionButton: tab == 0
+      floatingActionButton: !isAdmin && activeDestination == 'chats'
           ? FloatingActionButton.extended(
               heroTag: 'open-business-workspace',
-              onPressed: () => setState(() => tab = 1),
+              onPressed: () => setState(() => tab = destinationKeys.indexOf('business')),
               icon: const Icon(Icons.business_center_outlined),
               label: const Text('Business'),
             )
@@ -746,7 +821,9 @@ class _HomeState extends State<Home> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                tab == 0 && showMemoriesInChats ? 'Memories' : titles[tab],
+                activeDestination == 'chats' && showMemoriesInChats
+                    ? 'Memories'
+                    : titles[activeDestination]!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -774,7 +851,9 @@ class _HomeState extends State<Home> {
                   context.read<AppState>().logout();
                   break;
                 case 'business':
-                  setState(() => tab = 1);
+                  if (!isAdmin) {
+                    setState(() => tab = destinationKeys.indexOf('business'));
+                  }
                   break;
                 case 'explore_stores':
                   Navigator.of(context).push(MaterialPageRoute<void>(
@@ -838,7 +917,7 @@ class _HomeState extends State<Home> {
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
-              if (tab != 1)
+              if (!isAdmin && activeDestination != 'business')
                 const PopupMenuItem(
                   value: 'business',
                   child: ListTile(
@@ -847,7 +926,8 @@ class _HomeState extends State<Home> {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-              const PopupMenuItem(
+              if (!isAdmin)
+                const PopupMenuItem(
                 value: 'explore_stores',
                 child: ListTile(
                   leading: Icon(Icons.storefront_outlined),
@@ -855,7 +935,7 @@ class _HomeState extends State<Home> {
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
-              const PopupMenuItem(
+              if (!isAdmin) const PopupMenuItem(
                 value: 'payments',
                 child: ListTile(
                   leading: Icon(Icons.account_balance_wallet_outlined),
@@ -863,7 +943,7 @@ class _HomeState extends State<Home> {
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
-              const PopupMenuItem(
+              if (!isAdmin) const PopupMenuItem(
                 value: 'qr',
                 child: ListTile(
                   leading: Icon(Icons.qr_code_scanner),
@@ -871,7 +951,7 @@ class _HomeState extends State<Home> {
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
-              if (tab == 0 && !showMemoriesInChats && selectingChats) ...[
+              if (activeDestination == 'chats' && !showMemoriesInChats && selectingChats) ...[
                 const PopupMenuItem(
                   value: 'select_all',
                   child: ListTile(
@@ -897,7 +977,7 @@ class _HomeState extends State<Home> {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-              ] else if (tab == 0 && !showMemoriesInChats) ...[
+              ] else if (activeDestination == 'chats' && !showMemoriesInChats) ...[
                 const PopupMenuItem(
                   value: 'select_chats',
                   child: ListTile(
@@ -915,7 +995,7 @@ class _HomeState extends State<Home> {
                   ),
                 ),
               ],
-              if (tab == 0 && showMemoriesInChats)
+              if (activeDestination == 'chats' && showMemoriesInChats)
                 const PopupMenuItem(
                   value: 'refresh_memories',
                   child: ListTile(
@@ -924,7 +1004,7 @@ class _HomeState extends State<Home> {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-              if (tab == 2)
+              if (activeDestination == 'contacts')
                 const PopupMenuItem(
                   value: 'new_group',
                   child: ListTile(
@@ -955,62 +1035,10 @@ class _HomeState extends State<Home> {
             ]),
           ),
         Expanded(
-          child: IndexedStack(index: tab, children: [
-            _chatHub(),
-            BusinessOwnerDashboard(
-              apiCall: (String method, String path,
-                      [Map<String, dynamic>? body]) =>
-                  app.api.call(method, path, body),
-              currentUserId:
-                  (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
-              onManage: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const BusinessHub(),
-              )),
-            ),
-            _contacts(),
-            const Profile(),
-            SchoolOwnerDashboard(
-              apiCall: (String method, String path,
-                      [Map<String, dynamic>? body]) =>
-                  app.api.call(method, path, body),
-              currentUserId:
-                  (app.user?['id'] ?? app.user?['_id'] ?? '').toString(),
-              onManage: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const SchoolWorkspacePage(),
-              )),
-              onViewReceipts: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const SchoolWorkspacePage(initialSection: 8),
-              )),
-              onViewStudents: (schoolId) =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(
-                    initialSection: 5, initialSchoolId: schoolId),
-              )),
-              onViewAttendance: (schoolId) =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(
-                    initialSection: 6, initialSchoolId: schoolId),
-              )),
-              onViewFees: (schoolId) =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(
-                    initialSection: 2, initialSchoolId: schoolId),
-              )),
-              onViewMembers: (schoolId) =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SchoolWorkspacePage(
-                    initialSection: 3, initialSchoolId: schoolId),
-              )),
-            ),
-            if (isAdmin) const AdminDashboard()
-          ]),
-        ),
-      ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
+          child: IndexedStack(
+            index: selectedTab,
+            children: destinationKeys.map((key) => pagesByKey[key]!).toList(),
+          ),edIndex: tab,
         onDestinationSelected: (i) {
           setState(() {
             tab = i;
@@ -1018,22 +1046,28 @@ class _HomeState extends State<Home> {
           });
           if (i == 0) loadChats();
         },
-        destinations: [
-          NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline), label: 'Chats'),
-          NavigationDestination(
-              icon: Icon(Icons.business_center_outlined), label: 'Business'),
-          NavigationDestination(
-              icon: Icon(Icons.people_outline), label: 'Contacts'),
-          NavigationDestination(
-              icon: Icon(Icons.person_outline), label: 'Profile'),
-          const NavigationDestination(
-              icon: Icon(Icons.school_outlined), label: 'School'),
-          if (isAdmin)
-            const NavigationDestination(
-                icon: Icon(Icons.admin_panel_settings_outlined),
-                label: 'Admin'),
-        ],
+        destinations: destinationKeys.map((key) {
+          switch (key) {
+            case 'business':
+              return const NavigationDestination(
+                icon: Icon(Icons.business_center_outlined), label: 'Business');
+            case 'contacts':
+              return const NavigationDestination(
+                icon: Icon(Icons.people_outline), label: 'Contacts');
+            case 'profile':
+              return const NavigationDestination(
+                icon: Icon(Icons.person_outline), label: 'Profile');
+            case 'school':
+              return const NavigationDestination(
+                icon: Icon(Icons.school_outlined), label: 'School');
+            case 'admin':
+              return const NavigationDestination(
+                icon: Icon(Icons.admin_panel_settings_outlined), label: 'Admin');
+            default:
+              return const NavigationDestination(
+                icon: Icon(Icons.chat_bubble_outline), label: 'Chats');
+          }
+        }).toList(),
       ),
     );
   }
