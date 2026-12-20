@@ -749,20 +749,40 @@ class _HomeState extends State<Home> {
           onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => const BusinessHub(),
           )),
-          onOpenCatalog: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const BusinessHub(initialTab: 0),
+          onOpenCatalog: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 0,
+              initialOrganizationId: organizationId,
+            ),
           )),
-          onOpenCustomers: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const BusinessHub(initialTab: 1),
+          onOpenCustomers: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 1,
+              initialOrganizationId: organizationId,
+            ),
           )),
-          onOpenSales: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const BusinessHub(initialTab: 2),
+          onOpenSales: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 2,
+              initialOrganizationId: organizationId,
+            ),
           )),
-          onOpenTasks: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const BusinessHub(initialTab: 3),
+          onOpenTasks: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 3,
+              initialOrganizationId: organizationId,
+            ),
           )),
-          onOpenTools: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const BusinessHub(initialTab: 4),
+          onOpenTools: (organizationId) =>
+              Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => BusinessHub(
+              initialTab: 4,
+              initialOrganizationId: organizationId,
+            ),
           )),
         ),
       'contacts': _contacts(),
